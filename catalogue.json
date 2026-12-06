@@ -1,1 +1,330 @@
-[]
+[
+  [
+    "Volkswagen",
+    "Golf Mk6 GTI",
+    "Petrol",
+    "Manual",
+    "CCZB",
+    "207"
+  ],
+  [
+    "Volkswagen",
+    "Golf Mk7 GTI",
+    "Petrol",
+    "Manual",
+    "CHHB",
+    "217"
+  ],
+  [
+    "Volkswagen",
+    "Golf Mk7 R",
+    "Petrol",
+    "Automatic / DSG",
+    "CJXC",
+    "296"
+  ],
+  [
+    "Volkswagen",
+    "Golf Mk5 GTI",
+    "Petrol",
+    "Manual",
+    "BWA",
+    "197"
+  ],
+  [
+    "Volkswagen",
+    "Golf Mk5 GTI",
+    "Petrol",
+    "Manual",
+    "AXX",
+    "197"
+  ],
+  [
+    "Volkswagen",
+    "Golf Mk5 GTI",
+    "Petrol",
+    "Automatic / DSG",
+    "BWA",
+    "197"
+  ],
+  [
+    "Audi",
+    "S3 8P",
+    "Petrol",
+    "Manual",
+    "BHZ",
+    "261"
+  ],
+  [
+    "Audi",
+    "S3 8V",
+    "Petrol",
+    "Automatic / DSG",
+    "CJXC",
+    "296"
+  ],
+  [
+    "Audi",
+    "A3 8P 2.0 TDI",
+    "Diesel",
+    "Manual",
+    "BKD",
+    "138"
+  ],
+  [
+    "Volkswagen",
+    "Golf Mk5 1.9 TDI",
+    "Diesel",
+    "Manual",
+    "BKC",
+    "103"
+  ],
+  [
+    "Volkswagen",
+    "Golf Mk5 2.0 TDI",
+    "Diesel",
+    "Manual",
+    "BKD",
+    "138"
+  ],
+  [
+    "Volkswagen",
+    "Golf Mk6 2.0 TDI",
+    "Diesel",
+    "Manual",
+    "CBAB",
+    "138"
+  ],
+  [
+    "Volkswagen",
+    "Polo GTI 6C",
+    "Petrol",
+    "Manual",
+    "DAJA",
+    "189"
+  ],
+  [
+    "SEAT",
+    "Leon Mk2 Cupra",
+    "Petrol",
+    "Manual",
+    "BWJ",
+    "237"
+  ],
+  [
+    "SEAT",
+    "Leon Mk2 2.0 TDI",
+    "Diesel",
+    "Manual",
+    "BKD",
+    "138"
+  ],
+  [
+    "Skoda",
+    "Octavia vRS Mk3",
+    "Petrol",
+    "Manual",
+    "CHHB",
+    "217"
+  ],
+  [
+    "Ford",
+    "Fiesta ST Mk7",
+    "Petrol",
+    "Manual",
+    "JTJA",
+    "180"
+  ],
+  [
+    "Ford",
+    "Focus ST Mk3",
+    "Petrol",
+    "Manual",
+    "R9DA",
+    "247"
+  ],
+  [
+    "Ford",
+    "Focus RS Mk3",
+    "Petrol",
+    "Manual",
+    "YVDA",
+    "345"
+  ],
+  [
+    "BMW",
+    "330d F30",
+    "Diesel",
+    "Automatic / DSG",
+    "N57D30",
+    "254"
+  ],
+  [
+    "BMW",
+    "M135i F20",
+    "Petrol",
+    "Automatic / DSG",
+    "N55B30",
+    "316"
+  ],
+  [
+    "BMW",
+    "M140i F20",
+    "Petrol",
+    "Automatic / DSG",
+    "B58B30",
+    "335"
+  ],
+  [
+    "BMW",
+    "335i E90",
+    "Petrol",
+    "Manual",
+    "N54B30",
+    "302"
+  ],
+  [
+    "Mercedes-Benz",
+    "A45 AMG W176",
+    "Petrol",
+    "Automatic / DSG",
+    "M133",
+    "355"
+  ],
+  [
+    "Vauxhall",
+    "Corsa D VXR",
+    "Petrol",
+    "Manual",
+    "Z16LER",
+    "189"
+  ],
+  [
+    "Vauxhall",
+    "Astra H VXR",
+    "Petrol",
+    "Manual",
+    "Z20LEH",
+    "237"
+  ],
+  [
+    "MINI",
+    "Cooper S R56",
+    "Petrol",
+    "Manual",
+    "N14B16",
+    "172"
+  ],
+  [
+    "Renault",
+    "Megane RS 250",
+    "Petrol",
+    "Manual",
+    "F4R",
+    "247"
+  ],
+  [
+    "Peugeot",
+    "208 GTi",
+    "Petrol",
+    "Manual",
+    "EP6CDTX",
+    "197"
+  ],
+  [
+    "Toyota",
+    "GR Yaris",
+    "Petrol",
+    "Manual",
+    "G16E-GTS",
+    "257"
+  ],
+  [
+    "Honda",
+    "Civic Type R FK8",
+    "Petrol",
+    "Manual",
+    "K20C1",
+    "316"
+  ],
+  [
+    "Hyundai",
+    "i30 N Performance",
+    "Petrol",
+    "Manual",
+    "G4KH",
+    "271"
+  ],
+  [
+    "Kia",
+    "Stinger GT 3.3",
+    "Petrol",
+    "Automatic / DSG",
+    "G6DP",
+    "365"
+  ],
+  [
+    "Volvo",
+    "V40 T5",
+    "Petrol",
+    "Automatic / DSG",
+    "B4204T11",
+    "242"
+  ],
+  [
+    "Porsche",
+    "Cayman S 718",
+    "Petrol",
+    "Manual",
+    "MA2.22",
+    "345"
+  ],
+  [
+    "Audi",
+    "RS3 8V facelift",
+    "Petrol",
+    "Automatic / DSG",
+    "DAZA",
+    "394"
+  ],
+  [
+    "Volkswagen",
+    "Scirocco R",
+    "Petrol",
+    "Manual",
+    "CDLA",
+    "261"
+  ],
+  [
+    "SEAT",
+    "Leon Mk3 Cupra",
+    "Petrol",
+    "Manual",
+    "CJXA",
+    "276"
+  ],
+  [
+    "Skoda",
+    "Fabia vRS Mk1",
+    "Diesel",
+    "Manual",
+    "ASZ",
+    "128"
+  ],
+  [
+    "Alfa Romeo",
+    "MiTo 1.4 TB 155",
+    "Petrol",
+    "Manual",
+    "199A8000",
+    "153"
+  ],
+  [
+    "Fiat",
+    "Abarth 500",
+    "Petrol",
+    "Manual",
+    "312A1000",
+    "135"
+  ]
+]

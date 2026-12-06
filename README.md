@@ -6,3 +6,6 @@ V3: Dealer applications use Supabase Auth signup with business details in user_m
 
 ## Email verification
 Deploy the updated site. In Supabase Authentication > URL Configuration, set Site URL to the production website origin (no trailing slash). Enable email confirmations in the email provider settings. Under Authentication > Email Templates > Confirm signup, paste the contents of supabase-confirm-email.html. The template uses SiteURL and TokenHash; the branded page verifies the token through the server API after a deliberate button click, avoiding automatic consumption by simple email link scanners. Existing SUPABASE_URL and SUPABASE_ANON_KEY environment variables are required. Email verification does not approve a dealer. Test with a new account, expired link, repeated link and unapproved dealer login before production use. Configure custom SMTP for production delivery.
+
+## V5 performance catalogue
+`performance.json` matches all six selector fields exactly and stores separate stage peak BHP/Nm estimates. All included targets are illustrative and unverified; review factory specifications and replace with validated data before commercial use. Missing stages are intentionally unavailable. `catalogue.json` extends the selector; no live external tuning provider is connected. Graphs compare peak values, not RPM curves.
