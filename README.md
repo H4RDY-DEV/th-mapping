@@ -9,3 +9,7 @@ Deploy the updated site. In Supabase Authentication > URL Configuration, set Sit
 
 ## V5 performance catalogue
 `performance.json` matches all six selector fields exactly and stores separate stage peak BHP/Nm estimates. All included targets are illustrative and unverified; review factory specifications and replace with validated data before commercial use. Missing stages are intentionally unavailable. `catalogue.json` extends the selector; no live external tuning provider is connected. Graphs compare peak values, not RPM curves.
+
+V6: Compact responsive RPM-style power and torque charts. Generic illustrative curve shapes are scaled to existing estimated peaks; these are not measured or vehicle-specific RPM data.
+
+V7: Combined dual-axis dyno-style graph with four series. Curves remain illustrative, not measured.
