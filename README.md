@@ -32,3 +32,6 @@ Run `v11.sql` in Supabase SQL Editor. Keep existing admin role and environment v
 
 ## V12 visual refresh
 All website pages share sleek.css and sleek.js. Custom dropdowns preserve native select values and form validation. Signup now captures first and second names and preserves the combined name for existing admin records. No new SQL migration or environment variables are required beyond V11. Existing payment and file service integrations are unchanged and still require live testing. Automated remapping is not enabled. 
+
+## V13 upgrade
+Run v11.sql only on a fresh installation, then run v13.sql (existing V11/V12 installations run only v13.sql). The migration preserves credit values and enables quarter-credit increments. Deploy all files together. Upload and Configure are separate pages; draft and access token are tab-session scoped. Stage 3 requests are zero-credit quotation requests, not priced orders; agree pricing manually. Restricted options and unpriced options are enquiry-only. Paid selectable extras cost 0.25 credits, included options cost zero. Economy replaces Stage 1 and hides performance estimates. Abandoned uploads are not automatically removed. Live integration testing required.
