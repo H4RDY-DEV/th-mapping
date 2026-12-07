@@ -15,3 +15,14 @@ V6: Compact responsive RPM-style power and torque charts. Generic illustrative c
 V7: Combined dual-axis dyno-style graph with four series. Curves remain illustrative, not measured.
 
 V8: Signup reports safe Supabase error categories and logs status/code only. Check Authentication logs for detailed SMTP or database failures. Enable new user signups and email provider; configure custom SMTP for external recipients. Redeploy after changing environment variables.
+
+## V9 administrator portal
+Add SUPABASE_SERVICE_ROLE_KEY (legacy service_role JWT) to Vercel server environment only, never browser code. Redeploy. Create an administrator in Supabase Authentication > Users, confirm their email, then run the following in SQL Editor, replacing the email with the actual administrator email:
+
+```sql
+update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role":"admin"}'::jsonb where email = 'YOUR_ADMIN_EMAIL';
+```
+
+Visit /admin.html and sign in. Existing and new applicants with business signup metadata appear automatically. Approval requires confirmed email; decline revokes dealer access on subsequent server checks. No decision emails are sent. The portal uses live Auth user metadata, not a separate applications table. Test with an administrator, ordinary dealer, unverified applicant, approval and revocation before launch. Keep email confirmation enabled and resolve SMTP first. Admin tokens are memory-only; refresh requires login.
+
+V10: Dealer request dashboard redesign with drag/drop, file type, controller, reading tool and master/slave options. Existing dealer authorization retained. File requests remain compatibility checks only: no file storage, order history, credits, or calibration delivery. TCU requests route to custom compatibility check, not automatic tuning. No terms document supplied; checkbox confirms submission authority instead. Transmission remains in the vehicle selector.
