@@ -49,3 +49,6 @@ Run v17.sql after prior migrations. Upload selector uses a starter fitment catal
 
 ## V18 vehicle catalogue
 Both public and dealer selectors use fitments.json. 235 starter rows, 32 brands with engine entries; other brands and missing variants can be entered manually. Newly curated rows are unverified examples, not licensed fitment data. Unknown ECU and engine codes are deliberately blank; confirm using the reading tool. Existing performance estimates are shown only on matching configurations. No SQL migration required beyond V17. Replace fitments.json with licensed data for complete coverage.
+
+## V19
+Both selectors request /api/catalogue, which fetches the public GitHub all.json dataset at runtime, caches transformed rows and falls back to the previous local catalogue on failure. Source: https://github.com/gor3a/vehicle-makes-models (ODbL 1.0 data; underlying source Autoevolution). Review upstream attribution, commercial reuse and share-alike requirements before production. No GitHub API key needed. Upstream access and payload size must be tested on Vercel. Engine codes and tuning figures are not inferred. ECU dropdown removed; private uploaded BIN is scanned server-side for textual family markers, and unknown/ambiguous files require engineer review. This is not definitive binary identification. No new SQL required.
