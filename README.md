@@ -55,3 +55,9 @@ Both selectors request /api/catalogue, which fetches the public GitHub all.json 
 
 ## V20 upload feedback
 Selecting a BIN immediately uploads to private storage and runs server-side ECU inspection. The result appears below the dropzone; Continue reuses the uploaded order. Unknown signatures require engineer review. Failed checks can be retried. Abandoned uploads may remain in private storage; configure a cleanup policy for unsubmitted drafts. No schema or environment changes.
+
+## V21 — Decline requests
+Run `v21.sql` in Supabase SQL Editor before deploying V21 (requires earlier migrations). Admin File Requests now includes a decline/refund button, including Stage 3 and reopened requests. Reopened requests refund the original charge once, even if a file was previously returned. Refunds are wallet credits, not Stripe cash refunds. The database locks the order and uses the existing unique refund ledger reference. Dealer file details show the decline/refund. Test on staging before production.
+
+## V22 update
+Run v22.sql after previous migrations (including v21.sql). Decline/refund is blocked after any recorded return or revision. New return messages store their attachment path; older history can only recover the latest returned file. Chat places dealer messages right and TH-Mapping messages left on both views. Signed downloads are restricted to the order's stored attachments. ECU detection adds VAG part-number heuristics and UTF-16 scanning; matches are provisional and not a verified fingerprint database. Test with real BIN files and a staging Supabase project before production.
