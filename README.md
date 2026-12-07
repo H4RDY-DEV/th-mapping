@@ -70,3 +70,9 @@ Expanded ECU analysis below upload, server-side. Size-only hints are not identif
 
 ## V25
 Simplified upload results to file size, matched markers and software identifiers. Marker-only matches are green and saved as marker results, not confirmed ECU families. Size-only hints never count as success. No SQL migration required.
+
+## V26 — Returned filenames
+Returned attachments use `Brand, Model - Stage N.bin` in chat and in the Supabase signed download URL. Existing returns and revisions use the same naming rule; storage paths are unchanged. No migration or new environment variables.
+
+## V27
+Run v27.sql after v22.sql before deployment. Dealer support attachments and admin text-only messages use private storage and the existing order history. Admin queue remains pending-only.
