@@ -76,3 +76,6 @@ Returned attachments use `Brand, Model - Stage N.bin` in chat and in the Supabas
 
 ## V27
 Run v27.sql after v22.sql before deployment. Dealer support attachments and admin text-only messages use private storage and the existing order history. Admin queue remains pending-only.
+
+## V28 performance estimates
+Shared estimator on vehicle finder, configuration and request details. Existing exact vehicle/transmission targets take priority. Automatic estimates use explicitly identifiable induction categories and available stock BHP/torque. Missing torque is not fabricated; ambiguous engines and hybrids require review. Stage 2 assumes suitable hardware. No database migration or new API key. Existing V27 migration remains required if not already applied.
