@@ -64,3 +64,6 @@ Run v22.sql after previous migrations (including v21.sql). Decline/refund is blo
 
 ## V23
 ECU match green, unknown orange; pending yellow, declined red. Dealer uploads accept extensionless ECU files and retain server-side binary checks. Tested supplied MED9.1 sample locally; no sample included. No new SQL.
+
+## V24
+Expanded ECU analysis below upload, server-side. Size-only hints are not identification; based on the approach in the supplied DaVinci analyzer HTML. Generic hashes are file fingerprints, not ECU-specific checksum validation. No SQL changes.
