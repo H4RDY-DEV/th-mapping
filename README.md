@@ -67,3 +67,6 @@ ECU match green, unknown orange; pending yellow, declined red. Dealer uploads ac
 
 ## V24
 Expanded ECU analysis below upload, server-side. Size-only hints are not identification; based on the approach in the supplied DaVinci analyzer HTML. Generic hashes are file fingerprints, not ECU-specific checksum validation. No SQL changes.
+
+## V25
+Simplified upload results to file size, matched markers and software identifiers. Marker-only matches are green and saved as marker results, not confirmed ECU families. Size-only hints never count as success. No SQL migration required.
