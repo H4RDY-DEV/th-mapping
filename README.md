@@ -40,3 +40,6 @@ Run v11.sql only on a fresh installation, then run v13.sql (existing V11/V12 ins
 Checkout returns to purchase-success.html with the Stripe session ID. The authenticated server retrieves the session and checks owner, currency, amount and paid status before allocating through the same idempotent credit_change RPC as the webhook. Enable checkout.session.completed and checkout.session.async_payment_succeeded in Stripe. Existing paid sessions can be recovered by visiting /purchase-success.html?session_id=cs_... while signed in as the purchasing dealer. Never manually add credits before checking the ledger reference stripe:<session ID>. No new SQL required if v11 and v13 migrations are applied. Live integration testing required.
 
 V15: Run v15.sql after v11.sql and v13.sql. File Requests page and oldest-first admin queue; return notes stored with completed orders. Stage 3 remains quotation-only.
+
+## V16
+Separate admin dashboard, Users, File Requests and read-only Price Settings pages. Admin session persists within the browser tab. Pending queue and dealer file history poll every 10 seconds while visible; queue refresh preserves existing upload inputs and notes. No new database migration. Pricing remains fixed in existing server/database logic. Live integration testing required.
