@@ -2,3 +2,5 @@
 .order-chat{display:flex;flex-direction:column;gap:10px;background:#101720;border-radius:12px;padding:14px;max-height:480px;overflow:auto;margin:12px 0}.chat-bubble{max-width:85%;padding:10px 13px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere;color:#edf4ff}.chat-right{align-self:flex-end;background:#164c65;border-bottom-right-radius:2px}.chat-left{align-self:flex-start;background:#293442;border-bottom-left-radius:2px}.chat-bubble small{display:block;color:#b9c8d7;font-size:11px;margin-bottom:5px}.chat-bubble .chat-time{text-align:right;margin:6px 0 0}.chat-bubble button{display:block;margin:8px 0 0;max-width:100%;white-space:normal}
 
 .file-card button[hidden]{display:none!important}
+
+.file-status.pending{border-color:#eab308;color:#fde047;background:#352d16}.file-status.declined{border-color:#f46b78;color:#ff9aa4;background:#351d28}

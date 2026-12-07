@@ -61,3 +61,6 @@ Run `v21.sql` in Supabase SQL Editor before deploying V21 (requires earlier migr
 
 ## V22 update
 Run v22.sql after previous migrations (including v21.sql). Decline/refund is blocked after any recorded return or revision. New return messages store their attachment path; older history can only recover the latest returned file. Chat places dealer messages right and TH-Mapping messages left on both views. Signed downloads are restricted to the order's stored attachments. ECU detection adds VAG part-number heuristics and UTF-16 scanning; matches are provisional and not a verified fingerprint database. Test with real BIN files and a staging Supabase project before production.
+
+## V23
+ECU match green, unknown orange; pending yellow, declined red. Dealer uploads accept extensionless ECU files and retain server-side binary checks. Tested supplied MED9.1 sample locally; no sample included. No new SQL.
