@@ -46,3 +46,6 @@ Separate admin dashboard, Users, File Requests and read-only Price Settings page
 
 ## V17
 Run v17.sql after prior migrations. Upload selector uses a starter fitment catalogue, not an exhaustive or verified ECU database. Other/not listed allows manual entry. ECU checks reject obvious non-binaries and possible family mismatches; all accepted files require manual verification. No checksum or calibration verification is claimed. Support reopens returned orders without charging again; revised files use separate storage paths. Existing polling remains 10 seconds. Public vehicle finder retains its previous selector. Live testing required.
+
+## V18 vehicle catalogue
+Both public and dealer selectors use fitments.json. 235 starter rows, 32 brands with engine entries; other brands and missing variants can be entered manually. Newly curated rows are unverified examples, not licensed fitment data. Unknown ECU and engine codes are deliberately blank; confirm using the reading tool. Existing performance estimates are shown only on matching configurations. No SQL migration required beyond V17. Replace fitments.json with licensed data for complete coverage.
