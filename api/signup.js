@@ -7,7 +7,7 @@ if(keys.some(k=>typeof b[k]!=='string'||!b[k].trim()||b[k].length>500)||b.passwo
 const url=process.env.SUPABASE_URL?.trim().replace(/\/+$/,'');const key=process.env.SUPABASE_ANON_KEY?.trim();
 if(!url||!key)return res.status(503).json({message:'Registration is not configured yet.'});
 try{
-const r=await fetch(url+'/auth/v1/signup',{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({email:b.email.trim(),password:b.password,data:{name:b.name,business:b.business,phone:b.phone,address:b.address,website:String(b.website||'').slice(0,500)}})});
+const r=await fetch(url+'/auth/v1/signup',{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({email:b.email.trim(),password:b.password,data:{first_name:String(b.firstName||'').slice(0,49),last_name:String(b.lastName||'').slice(0,50),name:b.name,business:b.business,phone:b.phone,address:b.address,website:String(b.website||'').slice(0,500)}})});
 if(!r.ok){const d=await r.json().catch(()=>({}));const raw=d.error_code||d.code||'';const code=typeof raw==='string'&&/^[a-z0-9_]{1,80}$/.test(raw)?raw:'unknown';console.error('Supabase signup rejected',{status:r.status,code});
 if(['user_already_exists','email_exists'].includes(code))return res.json({message:'If your application can be registered, check your email for next steps. Existing applicants can sign in or contact support.'});
 const message=messages[code]||(r.status===401||r.status===403?'Registration authentication failed. Please contact support.':r.status===429?'Too many registration attempts. Please try again later.':'Registration failed. Please contact support.');
