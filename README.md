@@ -52,3 +52,6 @@ Both public and dealer selectors use fitments.json. 235 starter rows, 32 brands 
 
 ## V19
 Both selectors request /api/catalogue, which fetches the public GitHub all.json dataset at runtime, caches transformed rows and falls back to the previous local catalogue on failure. Source: https://github.com/gor3a/vehicle-makes-models (ODbL 1.0 data; underlying source Autoevolution). Review upstream attribution, commercial reuse and share-alike requirements before production. No GitHub API key needed. Upstream access and payload size must be tested on Vercel. Engine codes and tuning figures are not inferred. ECU dropdown removed; private uploaded BIN is scanned server-side for textual family markers, and unknown/ambiguous files require engineer review. This is not definitive binary identification. No new SQL required.
+
+## V20 upload feedback
+Selecting a BIN immediately uploads to private storage and runs server-side ECU inspection. The result appears below the dropzone; Continue reuses the uploaded order. Unknown signatures require engineer review. Failed checks can be retried. Abandoned uploads may remain in private storage; configure a cleanup policy for unsubmitted drafts. No schema or environment changes.
