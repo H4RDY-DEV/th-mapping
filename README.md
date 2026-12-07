@@ -43,3 +43,6 @@ V15: Run v15.sql after v11.sql and v13.sql. File Requests page and oldest-first 
 
 ## V16
 Separate admin dashboard, Users, File Requests and read-only Price Settings pages. Admin session persists within the browser tab. Pending queue and dealer file history poll every 10 seconds while visible; queue refresh preserves existing upload inputs and notes. No new database migration. Pricing remains fixed in existing server/database logic. Live integration testing required.
+
+## V17
+Run v17.sql after prior migrations. Upload selector uses a starter fitment catalogue, not an exhaustive or verified ECU database. Other/not listed allows manual entry. ECU checks reject obvious non-binaries and possible family mismatches; all accepted files require manual verification. No checksum or calibration verification is claimed. Support reopens returned orders without charging again; revised files use separate storage paths. Existing polling remains 10 seconds. Public vehicle finder retains its previous selector. Live testing required.
