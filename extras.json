@@ -1,1 +1,78 @@
-{"groups": {"Performance and character": {"launch": "Launch control", "sport": "Sport display calibration", "flaps": "Exhaust flap calibration", "economy": "Economy tuning (instead of Stage 1)"}, "Fixes and scaling": {"hot": "Hot start fix", "map": "MAP sensor scaling", "injector": "Injector scaling", "stock": "Back to stock / original file", "oil": "Oil pressure diagnostic review"}, "Restricted / manual enquiry": {"dpf": "DPF delete", "egr": "EGR delete", "o2": "O2 delete", "swirl": "Swirl flap delete", "adblue": "AdBlue delete", "gpf": "GPF / OPF delete", "ags": "AGS delete", "sap": "SAP delete", "dtc": "DTC delete", "cvn": "CVN fix", "pops": "Pop and bang", "popcorn": "Diesel popcorn limiter", "vmax": "Vmax removal", "limited": "Limited Vmax", "rpm": "RPM rev limit increase", "soft": "Soft rev limiter delete", "cod": "Cylinder on demand off", "maf": "MAF off", "startstop": "Start / stop disable", "cold": "Cold start delete", "clone": "ECU / map clone"}}, "free": ["sport", "economy", "oil"], "paid": ["launch", "flaps", "hot", "map"], "quote": ["injector", "stock"], "restricted": ["dpf", "egr", "o2", "swirl", "adblue", "gpf", "ags", "sap", "dtc", "cvn", "pops", "popcorn", "vmax", "limited", "rpm", "soft", "cod", "maf", "startstop", "cold", "clone"]}
+{
+  "groups": {
+    "Performance and character": {
+      "launch": "Launch control",
+      "sport": "Sport display calibration",
+      "flaps": "Exhaust flap calibration",
+      "economy": "Economy tuning (instead of Stage 1)"
+    },
+    "Fixes and scaling": {
+      "hot": "Hot start fix",
+      "map": "MAP sensor scaling",
+      "injector": "Injector scaling",
+      "stock": "Back to stock / original file",
+      "oil": "Oil pressure diagnostic review"
+    },
+    "Additional options / manual review": {
+      "dpf": "DPF delete",
+      "egr": "EGR delete",
+      "o2": "O2 delete",
+      "swirl": "Swirl flap delete",
+      "adblue": "AdBlue delete",
+      "gpf": "GPF / OPF delete",
+      "ags": "AGS delete",
+      "sap": "SAP delete",
+      "dtc": "DTC delete",
+      "cvn": "CVN fix",
+      "pops": "Pop and bang",
+      "popcorn": "Diesel popcorn limiter",
+      "vmax": "Vmax removal",
+      "limited": "Limited Vmax",
+      "rpm": "RPM rev limit increase",
+      "soft": "Soft rev limiter delete",
+      "cod": "Cylinder on demand off",
+      "maf": "MAF off",
+      "startstop": "Start / stop disable",
+      "cold": "Cold start delete",
+      "clone": "ECU / map clone"
+    }
+  },
+  "free": [
+    "sport",
+    "economy",
+    "oil"
+  ],
+  "paid": [
+    "launch",
+    "flaps",
+    "hot",
+    "map"
+  ],
+  "quote": [
+    "injector",
+    "stock"
+  ],
+  "restricted": [
+    "dpf",
+    "egr",
+    "o2",
+    "swirl",
+    "adblue",
+    "gpf",
+    "ags",
+    "sap",
+    "dtc",
+    "cvn",
+    "pops",
+    "popcorn",
+    "vmax",
+    "limited",
+    "rpm",
+    "soft",
+    "cod",
+    "maf",
+    "startstop",
+    "cold",
+    "clone"
+  ]
+}
