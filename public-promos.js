@@ -1,0 +1,1 @@
+(()=>{async function refresh(){if(document.hidden)return;try{const r=await fetch('/api/credits?view=promotions',{cache:'no-store'});if(!r.ok)return;const d=await r.json();if(Array.isArray(d.promotions))renderBanners(d.promotions);}catch{}}refresh();setInterval(refresh,30000);document.addEventListener('visibilitychange',refresh);})();
