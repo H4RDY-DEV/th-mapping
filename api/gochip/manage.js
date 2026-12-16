@@ -25,7 +25,14 @@ module.exports=async(req,res)=>{
     }
     if(!gc.validUuid(id))return res.status(400).end();
     const [o]=await db('/rest/v1/file_orders?id=eq.'+id);
-    if(!o||!gc.active(o))return res.status(404).end();
+    if(!o)return res.status(404).end();
+    if(action==='diagnose'||action==='submit-existing'){
+      const dryRun=action==='diagnose';
+      if(!dryRun&&(req.body.confirm!==id||!submit.neverClaimed(o)))return res.status(409).json({message:'Only a fresh, never-submitted order can be sent. Confirm the supplier portal has no order first.'});
+      const result=await submit({o,dryRun,sb:(path,method,body)=>delivery.db(path.replace(/^\/rest\/v1\//,''),method,body),rpc:delivery.rpc,base:()=>process.env.SUPABASE_URL.replace(/\/+$/,''),key:()=>process.env.SUPABASE_SERVICE_ROLE_KEY});
+      return res.json(dryRun?result:{message:result==='submitted'?'Supplier accepted the order.':result==='uncertain'?'Supplier outcome uncertain. Do not resubmit. Check supplier portal.':'Routing result: '+result+'. Refresh Routing note.',routing:result});
+    }
+    if(!gc.active(o))return res.status(404).end();
     if(action==='poll'){
       if(!o.gochip_file_id)return res.status(409).json({message:'No supplier ID; reconcile in portal'});
       return res.json(await delivery.syncOrder(id));

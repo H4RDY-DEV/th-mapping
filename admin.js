@@ -15,8 +15,44 @@ function drawQueue(){const query=$('queue-search').value.toLowerCase();for(const
 function field(root,label,value){const box=el('div','',root);el('small',label,box);el('strong',value===null||value===undefined||value===''?'Not supplied':String(value),box);}
 function drawDetails(o){const d=o.details||{},root=$('request-details');root.replaceChildren();$('request-title').textContent=vehicleName(o);$('request-subtitle').textContent=dealerName(o)+' · '+o.id;const grid=el('div','',root);grid.className='request-stat-grid';for(const [k,v] of [['Stage map',stageLabel(o.stage)],['Credits',o.credits],['Status',requestStatus(o)],['Generation / year',d.year],['Engine',d.engine],['Fuel',d.fuel],['Transmission',d.transmission],['Catalogue ECU (reference)',d.providerEcu],['ECU scan result',d.validation?.controller||d.controller],['Original filename',d.filename],['Registration',d.registration||d.reg],['File size',d.validation?.size!=null?d.validation.size.toLocaleString()+' bytes':null],['ECU markers',d.validation?.markers?.join(', ')],['Software identifiers',d.validation?.software?.join(', ')],['Supplier file ID',o.gochip_file_id],['API services',o.gochip_services?.join(', ')],['Routing note',o.gochip_delivery_error],['Intended use',d.intendedUse],['Service requests',d.serviceNote]])field(grid,k,v);el('h3','Selected optional extras',root);const extras=el('div','',root);extras.className='extra-pills';for(const x of d.extras||[])el('span',extrasLabels[x]||x,extras);if(!extras.children.length)el('p','No extras selected.',extras);el('h3','Performance overview',root);const stage=o.stage==='stage1'?1:o.stage==='stage2'?2:0;const e=stage&&!d.extras?.includes('economy')?window.THPerformance?.estimate(d,performanceTargets,stage):null;const perf=el('div','',root);perf.className='request-stat-grid';field(perf,'Stock power',d.bhp?d.bhp+' BHP':null);field(perf,'Requested stage power',e?e.bhp+' BHP':null);field(perf,'Stock torque',e?.stockNm||d.stockNm?(e?.stockNm||d.stockNm)+' Nm':null);field(perf,'Requested stage torque',e?.nm?e.nm+' Nm':null);el('p',e?e.source+' · indicative, not guaranteed.':'No published or applicable estimate available.',root);if(d.validation?.message)el('p',d.validation.message,root);}
 function refreshChat(o){const root=$('request-chat');const signature=JSON.stringify([o.support_history,o.result_path,o.returned_at]);if(root.dataset.signature===signature)return;root.replaceChildren();orderChat(root,o,async attachment=>{location.href=(await credits(o.dealer,'download',{order:o.id,attachment})).url});root.dataset.signature=signature;}
-function openRequest(o){openedId=o.id;const dialog=$('request-dialog');$('request-note').value='';$('request-file').value='';$('request-feedback').textContent='';$('request-chat').dataset.signature='';drawDetails(o);refreshChat(o);updateActions(o);if(!dialog.open)dialog.showModal();}
-function updateActions(o){const manual=!providerLocked(o)&&o.status==='pending';$('request-file-label').hidden=!manual||o.stage==='stage3';$('request-decline').hidden=!manual||!!(o.returned_at||o.result_path||Number(o.revision));$('request-send').disabled=!['pending','completed'].includes(o.status);}
+// Keep the diagnostic controls outside the periodically redrawn request details.
+let diagnosticReadyId=null,diagnosticBusy=false;
+const supplierDiagnostic=document.createElement('div');
+supplierDiagnostic.style.cssText='margin:12px 0;padding:14px;border:1px solid #405379;border-radius:12px;display:grid;gap:9px';
+const diagTitle=el('strong','Supplier submission checks',supplierDiagnostic);
+const diagButton=el('button','Check supplier routing (no credits used)',supplierDiagnostic);
+diagButton.type='button';diagButton.className='btn';
+const diagSend=el('button','Submit this existing request to supplier',supplierDiagnostic);
+diagSend.type='button';diagSend.className='btn';diagSend.hidden=true;
+const diagOutput=el('p','',supplierDiagnostic);diagOutput.setAttribute('role','status');diagOutput.style.whiteSpace='pre-wrap';
+$('request-feedback').before(supplierDiagnostic);
+function diagnosticEligible(o){return o.status==='pending'&&o.gochip_state==='manual'&&o.revision===0&&!o.result_path&&!o.returned_at&&!o.gochip_order_id&&!o.gochip_file_id&&!o.gochip_engine_id&&o.gochip_services==null&&Array.isArray(o.support_history)&&o.support_history.length===0;}
+function updateDiagnostic(o){
+  const eligible=diagnosticEligible(o);supplierDiagnostic.style.display=eligible?'grid':'none';diagButton.disabled=diagnosticBusy||!eligible;
+  diagSend.hidden=!(eligible&&diagnosticReadyId===o.id);diagSend.disabled=diagnosticBusy||!eligible;
+}
+async function supplierAction(id,action){
+ const r=await fetch('/api/gochip/manage',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({id,action,...(action==='submit-existing'?{confirm:id}:{})})});
+ const data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.message||'Supplier check failed (HTTP '+r.status+')');return data;
+}
+diagButton.onclick=async()=>{
+ const id=openedId,o=queueOrders.find(x=>x.id===id);if(!o||!diagnosticEligible(o)||diagnosticBusy)return;
+ diagnosticReadyId=null;diagnosticBusy=true;updateDiagnostic(o);diagOutput.textContent='Checking catalogue, original file and supplier authentication…';
+ try{const d=await supplierAction(id,'diagnose');if(openedId!==id)return;diagOutput.textContent=d.step+': '+d.message+(d.services?'\nServices: '+d.services.join(', '):'')+(d.engineId?'\nCatalogue engine ID: '+d.engineId:'')+(d.catalogueEcu?'\nCatalogue ECU: '+d.catalogueEcu+' · Detected: '+d.detectedEcu+' ('+d.confidence+')':'');if(d.ok)diagnosticReadyId=id;}
+ catch(e){if(openedId===id)diagOutput.textContent=e.message;}
+ finally{diagnosticBusy=false;const current=queueOrders.find(x=>x.id===openedId);if(current)updateDiagnostic(current);}
+};
+diagSend.onclick=async()=>{
+ const id=openedId,o=queueOrders.find(x=>x.id===id);if(!o||!diagnosticEligible(o)||diagnosticBusy||diagnosticReadyId!==id)return;
+ if(!await uiConfirm('Have you checked the supplier portal and confirmed no order exists for this file? This sends one real order and may consume your trial or paid credit. It will not charge the local dealer again.'))return;
+ if(openedId!==id||diagnosticBusy||diagnosticReadyId!==id)return;
+ diagnosticReadyId=null;diagnosticBusy=true;updateDiagnostic(o);diagOutput.textContent='Sending existing request… do not submit again.';
+ try{const d=await supplierAction(id,'submit-existing');if(openedId===id)diagOutput.textContent=d.message;}
+ catch(e){if(openedId===id)diagOutput.textContent=e.message+' Check the supplier portal before attempting anything else.';}
+ finally{diagnosticBusy=false;await loadQueue().catch(()=>{});const current=queueOrders.find(x=>x.id===openedId);if(current)updateDiagnostic(current);}
+};
+function openRequest(o){openedId=o.id;diagnosticReadyId=null;diagOutput.textContent='';const dialog=$('request-dialog');$('request-note').value='';$('request-file').value='';$('request-feedback').textContent='';$('request-chat').dataset.signature='';drawDetails(o);refreshChat(o);updateActions(o);if(!dialog.open)dialog.showModal();}
+function updateActions(o){updateDiagnostic(o);const manual=!providerLocked(o)&&o.status==='pending';$('request-file-label').hidden=!manual||o.stage==='stage3';$('request-decline').hidden=!manual||!!(o.returned_at||o.result_path||Number(o.revision));$('request-send').disabled=!['pending','completed'].includes(o.status);}
 $('request-dialog').addEventListener('close',()=>{openedId=null});$('request-close').onclick=()=>$('request-dialog').close();$('queue-search').oninput=drawQueue;
 $('request-send').onclick=async()=>{const o=queueOrders.find(x=>x.id===openedId);if(!o)return;const b=$('request-send'),f=$('request-file').files[0],note=$('request-note').value; b.disabled=true;try{if(f&&!$('request-file-label').hidden){if(!f.size||f.size>16777216||!f.name.toLowerCase().endsWith('.bin'))throw Error('Choose a .bin file up to 16 MB');const p=await credits(o.dealer,'prepare-result',{order:o.id});const r=await fetch(p.url,{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:f});if(!r.ok)throw Error('Upload failed');await credits(o.dealer,'complete',{order:o.id,note});}else{if(!note.trim())throw Error('Enter a message');await credits(o.dealer,'chat-message',{order:o.id,message:note});}$('request-note').value='';$('request-file').value='';$('request-feedback').textContent='Sent successfully.';await loadQueue();}catch(e){$('request-feedback').textContent=e.message}finally{b.disabled=false}};
 $('request-decline').onclick=async()=>{const o=queueOrders.find(x=>x.id===openedId);if(!o||!await uiConfirm('Decline and refund '+o.credits+' credits?'))return;const b=$('request-decline');b.disabled=true;try{await credits(o.dealer,'reject',{order:o.id});$('request-dialog').close();await loadQueue()}catch(e){$('request-feedback').textContent=e.message}finally{b.disabled=false}};

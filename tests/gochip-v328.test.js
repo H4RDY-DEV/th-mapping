@@ -149,19 +149,19 @@ test('bad download hash, storage mismatch, failed final commit and HTTP errors h
  }
 });
 
-async function mockSubmit({extras=['dpf','egr'],control={funding_blocked:false,trial_order_id:null},response='accepted',trial=true,testDealer=dealer,claim='claimed'}={}){
+async function mockSubmit({extras=['dpf','egr'],control={funding_blocked:false,trial_order_id:null},response='accepted',trial=true,testDealer=dealer,claim='claimed',dryRun=false,sessionStatus=200,missingEligibility=false,priorClaim=false}={}){
  const originalFetch=global.fetch, originalEnv={...process.env};
  const orig=Buffer.alloc(8192,17);orig.write('MED9.1',128);
  const scan=require('../lib/ecu-check').inspect(orig);
- const d={id:9876,autoEligible:true,make_name:'Volkswagen',model_name:'Golf',name:'2.0 TDI',ecu_type:'Bosch MED9.1',fuel_type:'diesel',year_start:2015,stage1_hp:150,stage1_tq:350};
- const o={...fixture(),path:dealer+'/'+id+'/original.bin',details:{extras,providerEngineId:d.id,make:d.make_name,model:d.model_name,displayEngine:d.name,validation:scan,intendedUse:'motorsport',legalUseConfirmed:true,serviceNote:'Requested calibration for lawful closed-course use.'}};
+ const d={id:9876,autoEligible:!missingEligibility,make_name:'Volkswagen',model_name:'Golf',name:'2.0 TDI',ecu_type:'Bosch MED9.1',fuel_type:'diesel',year_start:2015,stage1_hp:150,stage1_tq:350};
+ const o={...fixture(),gochip_state:'manual',gochip_file_id:null,gochip_engine_id:priorClaim?9876:null,path:dealer+'/'+id+'/original.bin',details:{extras,providerEngineId:d.id,make:d.make_name,model:d.model_name,displayEngine:d.name,validation:scan,intendedUse:'motorsport',legalUseConfirmed:true,serviceNote:'Requested calibration for lawful closed-course use.'}};
  const patches=[],rpcCalls=[],payloads=[];
  Object.assign(process.env,{GOCHIP_ENABLED:'true',GOCHIP_AUTO_RETURN:'false',GOCHIP_TRIAL_MODE:String(trial),GOCHIP_TRIAL_DEALER_ID:testDealer,GOCHIP_API_KEY:'fake-key',GOCHIP_DOMAIN:'example.invalid',GOCHIP_API_URL:'https://gochiptuningfiles.com'});
  global.fetch=async(url,opt={})=>{
   const u=new URL(url);
   if(u.hostname==='supabase.invalid')return new Response(orig);
   assert.equal(u.hostname,'gochiptuningfiles.com');
-  if(u.pathname.endsWith('/session'))return Response.json({data:{token:'test-bearer'}});
+  if(u.pathname.endsWith('/session'))return sessionStatus===200?Response.json({data:{token:'test-bearer'}}):Response.json({error:{code:'INVALID_KEY'}},{status:sessionStatus});
   if(u.pathname.endsWith('/files')){
    payloads.push(JSON.parse(opt.body));
    if(response==='credit')return Response.json({error:{code:'INSUFFICIENT_CREDITS',message:'Insufficient credits'}},{status:400});
@@ -178,7 +178,7 @@ async function mockSubmit({extras=['dpf','egr'],control={funding_blocked:false,t
   assert.fail('Unexpected db request');
  };
  const rpc=async(name,body)=>{rpcCalls.push({name,body});return name==='gochip_claim_v328'?claim:true;};
- try{const result=await submit({o,sb,rpc,base:()=> 'https://supabase.invalid',key:()=> 'fake-key'});return {result,patches,rpcCalls,payloads,orig};}
+ try{const result=await submit({o,sb,rpc,dryRun,base:()=> 'https://supabase.invalid',key:()=> 'fake-key'});return {result,patches,rpcCalls,payloads,orig};}
  finally{global.fetch=originalFetch;for(const k of Object.keys(process.env))if(!(k in originalEnv))delete process.env[k];Object.assign(process.env,originalEnv);}
 }
 test('mock paid POST sends full services array, original raw base64, correct trial claim and notes',async()=>{
@@ -200,4 +200,16 @@ test('trial and funding preflight, SQL claim refusal, unknown option never call 
  for(const opts of [{control:{funding_blocked:true}},{control:{funding_blocked:false,trial_order_id:'already-used'}},{testDealer:'33333333-3333-4333-8333-333333333333'},{claim:'trial-used'},{claim:'credit-blocked'},{extras:['launch','dpf']}]){
   const r=await mockSubmit(opts);assert.equal(r.payloads.length,0);assert.notEqual(r.result,'submitted');
  }
+});
+
+test('dry run performs no paid POST, no reservation and no database writes',async()=>{
+ const r=await mockSubmit({dryRun:true});
+ assert.equal(r.result.ok,true);assert.deepEqual(r.result.services,['stage1','dpf_delete','egr_delete']);assert.equal(r.payloads.length,0);assert.equal(r.rpcCalls.length,0);assert.equal(r.patches.length,0);
+});
+test('diagnostics reveal session status, imported catalogue eligibility and prior claim',async()=>{
+ const a=await mockSubmit({dryRun:true,sessionStatus:403});assert.equal(a.result.ok,false);assert.match(a.result.message,/HTTP 403/);
+ const b=await mockSubmit({dryRun:true,missingEligibility:true});assert.match(b.result.message,/autoEligible/);
+ const c=await mockSubmit({dryRun:true,priorClaim:true});assert.match(c.result.message,/unclaimed/);
+ for(const r of [a,b,c]){assert.equal(r.payloads.length,0);assert.equal(r.rpcCalls.length,0);assert.equal(r.patches.length,0);}
+ const d=await mockSubmit({priorClaim:true});assert.equal(d.result,'manual');assert.equal(d.payloads.length,0);
 });
