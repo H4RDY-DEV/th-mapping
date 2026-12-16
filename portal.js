@@ -22,7 +22,56 @@ if(w('upload')){
  w('regform').addEventListener('submit',()=>form.elements.registration.value=w('regform').elements.registration.value);
  form.onsubmit=async e=>{e.preventDefault();if(busy||!ready||ready.file!==fi.files[0]){w('result').textContent='Wait for the BIN upload and ECU check to finish.';return;}btn.disabled=true;try{const vehicle=vehicleDetails();const d=new FormData(form);d.delete('file');sessionStorage.setItem('thDraft',JSON.stringify({order:ready.order,details:{...Object.fromEntries(d),...vehicle,controller:ready.check.controller,transmission:d.get('transmission'),filename:ready.file.name}}));location.href='/configure.html'}catch(e){w('result').textContent=e.message;btn.disabled=false}};
 }
-async function configurePricing(){if(!w('stages')||!pricing)return;w('extras').replaceChildren();const draft=JSON.parse(sessionStorage.getItem('thDraft')||'null');if(!draft){w('config-status').textContent='Upload an original file first.';return}const opts=await fetch('/extras.json').then(r=>r.json()),targets=await fetch('/performance.json').then(r=>r.json());w('vehicle-summary').textContent=[draft.details.make,draft.details.model,draft.details.engine,draft.details.controller,draft.details.filename].join(' · ');for(const [group,items] of Object.entries(opts.groups)){const h=document.createElement('h4');h.textContent=group;w('extras').append(h);const grid=document.createElement('div');grid.className='extra-grid';for(const [id,name] of Object.entries(items)){const l=document.createElement('label'),c=document.createElement('input'),s=document.createElement('small');c.type='checkbox';c.value=id;c.disabled=false;s.textContent=(pricing.services[id]===0?'Included':'+'+pricing.services[id]+' credits')+(opts.restricted.includes(id)?' · manual review':'');l.append(c,document.createTextNode(name),s);grid.append(l)}w('extras').append(grid)}for(const k of ['stage1','stage2'])w('stages').querySelector('[value='+k+']').parentElement.querySelector('small').textContent=pricing.services[k]+' credits';function selected(){return [...w('extras').querySelectorAll('input:checked')].map(x=>x.value)}function priceFor(pkg,extras){return pkg==='stage3'||!pkg?0:pricing.services[pkg]+extras.reduce((a,k)=>a+pricing.services[k],0)}function render(){const pkg=document.querySelector('[name=package]:checked')?.value;const economy=w('extras').querySelector('[value=economy]');economy.disabled=pkg!=='stage1';if(economy.disabled)economy.checked=false;const extras=selected(),cost=priceFor(pkg,extras);w('summary').dataset.cost=cost;w('summary').textContent=!pkg?'Select a package':pkg==='stage3'?'Custom quotation · no credits deducted':`${cost} credits · £${(cost*pricing.unit_pence/120).toFixed(2)} ${pricing.vat_enabled?'excl. VAT':'— no VAT charged'}`;w('place-order').disabled=!pkg;const p=w('performance');p.hidden=!pkg||pkg==='stage3'||extras.includes('economy');if(!p.hidden){const stage=pkg==='stage1'?1:2;const e=THPerformance.estimate(draft.details,targets,stage);p.innerHTML=e?THPerformance.rows(e):'<p>Contact us for performance figures.</p>'}}w('stages').onchange=render;w('extras').onchange=render;w('place-order').onclick=async()=>{const btn=w('place-order');btn.disabled=true;try{const pkg=document.querySelector('[name=package]:checked').value;if(!await uiConfirm('Submit this file request?'))return;await credit('submit',{order:draft.order,stage:pkg,expected_credits:priceFor(pkg,selected()),details:{...draft.details,extras:selected()}});sessionStorage.removeItem('thDraft');location.href='/files.html'}catch(e){w('config-status').textContent=e.message}finally{btn.disabled=false}};render()}
+async function configurePricing(){
+ if(!w('stages')||!pricing)return;
+ w('extras').replaceChildren();
+ const draft=JSON.parse(sessionStorage.getItem('thDraft')||'null');
+ if(!draft){w('config-status').textContent='Upload an original file first.';return;}
+ const [opts,targets,apiOptions]=await Promise.all(['/extras.json','/performance.json','/gochip-options.json?v=328'].map(u=>fetch(u).then(r=>{if(!r.ok)throw Error('Configuration unavailable');return r.json();})));
+ w('vehicle-summary').textContent=[draft.details.make,draft.details.model,draft.details.engine,draft.details.controller,draft.details.filename].join(' · ');
+ for(const [group,items] of Object.entries(opts.groups)){
+  const h=document.createElement('h4');h.textContent=group;w('extras').append(h);
+  const grid=document.createElement('div');grid.className='extra-grid';
+  for(const [id,name] of Object.entries(items)){
+   const l=document.createElement('label'),c=document.createElement('input'),s=document.createElement('small');c.type='checkbox';c.value=id;
+   s.textContent=(pricing.services[id]===0?'Included':'+'+pricing.services[id]+' credits')+(Object.hasOwn(apiOptions.map,id)?' · automatic if eligible':' · engineer review');
+   l.append(c,document.createTextNode(name),s);grid.append(l);
+  }
+  w('extras').append(grid);
+ }
+ for(const k of ['stage1','stage2'])w('stages').querySelector('[value='+k+']').parentElement.querySelector('small').textContent=pricing.services[k]+' credits';
+ function selected(){return [...w('extras').querySelectorAll('input:checked')].map(x=>x.value);}
+ function priceFor(pkg,extras){return pkg==='stage3'||!pkg?0:pricing.services[pkg]+extras.reduce((a,k)=>a+pricing.services[k],0);}
+ function render(){
+  const pkg=document.querySelector('[name=package]:checked')?.value,economy=w('extras').querySelector('[value=economy]');
+  economy.disabled=pkg!=='stage1';if(economy.disabled)economy.checked=false;
+  const extras=selected(),cost=priceFor(pkg,extras),restricted=extras.some(k=>apiOptions.restrictedUse.includes(k));
+  w('legal-use-box').hidden=!restricted;
+  const confirmed=!restricted||(apiOptions.legalUses.includes(w('intended-use').value)&&w('confirm-use').checked);
+  const fuel=String(draft.details.fuel||'').toLowerCase();
+  const unsupported=extras.some(k=>!Object.hasOwn(apiOptions.map,k)), incompatible=(extras.some(k=>apiOptions.dieselOnly.includes(k))&&fuel!=='diesel')||(extras.some(k=>apiOptions.petrolOnly.includes(k))&&fuel!=='petrol');
+  const needsNote=extras.includes('dtc')&&!/\b[PCBU][0-3][0-9A-F]{3}\b/i.test(w('service-note').value);
+  w('routing-preview').textContent=!pkg?'Select a calibration.':pkg==='stage3'||unsupported||incompatible||needsNote||!draft.details.providerEngineId?'Engineer review required. No partial automatic order.':'Eligible for automatic processing, subject to verified ECU, vehicle and service compatibility.';
+  w('summary').dataset.cost=cost;
+  w('summary').textContent=!pkg?'Select a package':pkg==='stage3'?'Custom quotation · no credits deducted':`${cost} credits · £${(cost*pricing.unit_pence/120).toFixed(2)} ${pricing.vat_enabled?'excl. VAT':'— no VAT charged'}`;
+  w('place-order').disabled=!pkg||!confirmed;
+  const p=w('performance');p.hidden=!pkg||pkg==='stage3'||extras.includes('economy');
+  if(!p.hidden){const stage=pkg==='stage1'?1:2,e=THPerformance.estimate(draft.details,targets,stage);p.innerHTML=e?THPerformance.rows(e):'<p>Contact us for performance figures.</p>';}
+ }
+ w('stages').onchange=render;w('extras').onchange=render;w('intended-use').onchange=()=>{w('confirm-use').checked=false;render()};w('confirm-use').onchange=render;w('service-note').oninput=render;
+ w('place-order').onclick=async()=>{
+  const btn=w('place-order');btn.disabled=true;
+  try{
+   const pkg=document.querySelector('[name=package]:checked')?.value,extras=selected(),restricted=extras.some(k=>apiOptions.restrictedUse.includes(k));
+   const intendedUse=restricted?w('intended-use').value:null,legalUseConfirmed=restricted&&w('confirm-use').checked&&apiOptions.legalUses.includes(intendedUse);
+   if(!pkg||restricted&&!legalUseConfirmed)throw Error('Confirm lawful intended use before submitting.');
+   if(!await uiConfirm('Submit this file request?'))return;
+   await credit('submit',{order:draft.order,stage:pkg,expected_credits:priceFor(pkg,extras),details:{...draft.details,extras,intendedUse,legalUseConfirmed,serviceNote:w('service-note').value.trim()}});
+   sessionStorage.removeItem('thDraft');location.href='/files.html';
+  }catch(e){w('config-status').textContent=e.message;}finally{render();}
+ };
+ render();
+}
 
 let walletPolling=false;async function pollFiles(){if(!token||priv.hidden||document.hidden||walletPolling||!w('file-list'))return;walletPolling=true;try{await refreshWallet();}catch(e){w('wallet-status').textContent='Automatic updates paused; retrying.';}finally{walletPolling=false;}}setInterval(pollFiles,10000);document.addEventListener('visibilitychange',pollFiles);
 

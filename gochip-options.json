@@ -1,0 +1,24 @@
+{
+  "map": {
+    "sport": "sport_display",
+    "flaps": "exhaust_flap",
+    "economy": "eco_tuning",
+    "dpf": "dpf_delete",
+    "egr": "egr_delete",
+    "o2": "lambda_delete",
+    "swirl": "swirl_flaps",
+    "adblue": "adblue_delete",
+    "gpf": "gpf_delete",
+    "dtc": "dtc_off",
+    "pops": "pops_bangs",
+    "popcorn": "hardcut_popcorn",
+    "vmax": "vmax_delete",
+    "rpm": "rev_limit_up",
+    "startstop": "start_stop_off",
+    "cold": "cold_start_off"
+  },
+  "dieselOnly": ["dpf","egr","adblue","popcorn"],
+  "petrolOnly": ["gpf","pops"],
+  "restrictedUse": ["dpf","egr","o2","swirl","adblue","gpf","dtc","pops","popcorn","vmax","rpm","cold"],
+  "legalUses": ["motorsport","offroad","export"]
+}
