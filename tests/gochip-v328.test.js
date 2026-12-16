@@ -149,12 +149,12 @@ test('bad download hash, storage mismatch, failed final commit and HTTP errors h
  }
 });
 
-async function mockSubmit({extras=['dpf','egr'],control={funding_blocked:false,trial_order_id:null},response='accepted',trial=true,testDealer=dealer,claim='claimed',dryRun=false,sessionStatus=200,missingEligibility=false,priorClaim=false}={}){
+async function mockSubmit({extras=['dpf','egr'],control={funding_blocked:false,trial_order_id:null},response='accepted',trial=true,testDealer=dealer,claim='claimed',dryRun=false,sessionStatus=200,missingEligibility=false,priorClaim=false,catalogueEcu='Bosch MED9.1',signature='MED9.1',override=null,changed=false,invalid=false}={}){
  const originalFetch=global.fetch, originalEnv={...process.env};
- const orig=Buffer.alloc(8192,17);orig.write('MED9.1',128);
+ const orig=Buffer.alloc(8192,invalid?0:17);if(!invalid&&signature)orig.write(signature,128);
  const scan=require('../lib/ecu-check').inspect(orig);
- const d={id:9876,autoEligible:!missingEligibility,make_name:'Volkswagen',model_name:'Golf',name:'2.0 TDI',ecu_type:'Bosch MED9.1',fuel_type:'diesel',year_start:2015,stage1_hp:150,stage1_tq:350};
- const o={...fixture(),gochip_state:'manual',gochip_file_id:null,gochip_engine_id:priorClaim?9876:null,path:dealer+'/'+id+'/original.bin',details:{extras,providerEngineId:d.id,make:d.make_name,model:d.model_name,displayEngine:d.name,validation:scan,intendedUse:'motorsport',legalUseConfirmed:true,serviceNote:'Requested calibration for lawful closed-course use.'}};
+ const d={id:9876,autoEligible:!missingEligibility,make_name:'Volkswagen',model_name:'Golf',name:'2.0 TDI',ecu_type:catalogueEcu,fuel_type:'diesel',year_start:2015,stage1_hp:150,stage1_tq:350};
+ const o={...fixture(),gochip_state:'manual',gochip_file_id:null,gochip_engine_id:priorClaim?9876:null,path:dealer+'/'+id+'/original.bin',details:{extras,providerEngineId:d.id,make:d.make_name,model:d.model_name,displayEngine:d.name,validation:changed?{...scan,sha256:'b'.repeat(64)}:scan,intendedUse:'motorsport',legalUseConfirmed:true,serviceNote:'Requested calibration for lawful closed-course use.'}};
  const patches=[],rpcCalls=[],payloads=[];
  Object.assign(process.env,{GOCHIP_ENABLED:'true',GOCHIP_AUTO_RETURN:'false',GOCHIP_TRIAL_MODE:String(trial),GOCHIP_TRIAL_DEALER_ID:testDealer,GOCHIP_API_KEY:'fake-key',GOCHIP_DOMAIN:'example.invalid',GOCHIP_API_URL:'https://gochiptuningfiles.com'});
  global.fetch=async(url,opt={})=>{
@@ -175,9 +175,10 @@ async function mockSubmit({extras=['dpf','egr'],control={funding_blocked:false,t
   if(method==='PATCH'){patches.push(body);return null;}
   if(path.includes('/gochip_control?'))return [control];
   if(path.includes('/th_catalogue?'))return [{data:d}];
+  if(path.includes('/th_catalogue_ecu_overrides?'))return override?[override]:[];
   assert.fail('Unexpected db request');
  };
- const rpc=async(name,body)=>{rpcCalls.push({name,body});return name==='gochip_claim_v328'?claim:true;};
+ const rpc=async(name,body)=>{rpcCalls.push({name,body});return name==='gochip_claim_v3282'?claim:true;};
  try{const result=await submit({o,sb,rpc,dryRun,base:()=> 'https://supabase.invalid',key:()=> 'fake-key'});return {result,patches,rpcCalls,payloads,orig};}
  finally{global.fetch=originalFetch;for(const k of Object.keys(process.env))if(!(k in originalEnv))delete process.env[k];Object.assign(process.env,originalEnv);}
 }
@@ -212,4 +213,85 @@ test('diagnostics reveal session status, imported catalogue eligibility and prio
  const c=await mockSubmit({dryRun:true,priorClaim:true});assert.match(c.result.message,/unclaimed/);
  for(const r of [a,b,c]){assert.equal(r.payloads.length,0);assert.equal(r.rpcCalls.length,0);assert.equal(r.patches.length,0);}
  const d=await mockSubmit({priorClaim:true});assert.equal(d.result,'manual');assert.equal(d.payloads.length,0);
+});
+
+test('C46 catalogue / CP14 signature sends all selected services for supplier engineer assessment',async()=>{
+ const opts={catalogueEcu:'Bosch EDC17C46',signature:'EDC17CP14',extras:['dpf','popcorn','vmax']};
+ const dry=await mockSubmit({...opts,dryRun:true});
+ assert.equal(dry.result.ok,true);assert.equal(dry.result.skipAutoReco,true);assert.equal(dry.result.detectedEcu,'EDC17CP14');assert.equal(dry.payloads.length,0);assert.equal(dry.rpcCalls.length,0);assert.equal(dry.patches.length,0);
+ const r=await mockSubmit(opts);
+ assert.equal(r.result,'supplier-review');assert.equal(r.payloads.length,1);
+ assert.deepEqual(r.payloads[0].services,['stage1','dpf_delete','hardcut_popcorn','vmax_delete']);
+ assert.equal(r.payloads[0].skipAutoReco,true);assert.match(r.payloads[0].note,/EDC17C46/);assert.match(r.payloads[0].note,/EDC17CP14/);
+ assert.equal(r.rpcCalls[0].name,'gochip_claim_v3282');assert.equal(r.rpcCalls[0].body.p_review,true);
+ assert.equal(r.patches.at(-1).gochip_state,'submitted');assert.equal(r.patches.at(-1).gochip_delivery_state,'review');
+});
+test('local correction never enables automatic matching against conflicting supplier catalogue',async()=>{
+ const r=await mockSubmit({catalogueEcu:'Bosch EDC17C46',signature:'EDC17CP14',override:{source_ecu:'Bosch EDC17C46',corrected_ecu:'Bosch EDC17CP14'}});
+ assert.equal(r.payloads[0].skipAutoReco,true);
+ const c=await mockSubmit({override:{source_ecu:'Bosch MED9.1',corrected_ecu:'Bosch EDC17CP14'}});
+ assert.equal(c.payloads[0].skipAutoReco,true);
+ const s=await mockSubmit({override:{source_ecu:'old reference',corrected_ecu:'Bosch EDC17CP14'}});
+ assert.equal(s.result,'submitted');assert.equal(s.payloads[0].skipAutoReco,false);
+});
+test('marker-only file goes to supplier engineer; unknown and invalid and hash-changed originals stay local',async()=>{
+ const r=await mockSubmit({signature:'03G907123A'});assert.equal(r.result,'supplier-review');assert.equal(r.payloads[0].skipAutoReco,true);
+ for(const opts of [{signature:''},{invalid:true},{changed:true}]){
+  const b=await mockSubmit(opts);assert.equal(b.result,'manual');assert.equal(b.payloads.length,0);assert.equal(b.rpcCalls.length,0);
+ }
+});
+test('completed supplier engineer review stays held, even with a confirmed charge or accidental waiting state',async()=>{
+ const f=fixture();for(const state of ['waiting','review']){
+  const order={...f,gochip_review_required:true,gochip_delivery_state:state};
+  assert.equal(delivery.canReturn(order),false);
+  const m=mock({order});
+  try{const out=await delivery.syncOrder(id,{allowReturn:true});assert.equal(out.state,'review');assert.equal(out.status,'done');assert.equal(m.stats().downloads,0);assert.equal(m.stats().claims,0);assert.equal(m.stats().returns,0);assert.equal(m.stats().state.gochip_status,'done');}finally{m.restore();}
+ }
+});
+test('supplier engineer credit refusal still routes local and triggers funding alert',async()=>{
+ const r=await mockSubmit({catalogueEcu:'Bosch EDC17C46',signature:'EDC17CP14',response:'credit'});
+ assert.equal(r.result,'manual-credit');assert.equal(r.payloads.length,1);assert.equal(r.rpcCalls.at(-1).name,'gochip_credit_failure_v328');
+});
+test('catalogue editor requires real admin role and forwards only validated engine correction to RPC',async()=>{
+ const manage=require('../api/gochip/manage'),oldFetch=global.fetch,oldEnv={...process.env};
+ const engine={id:9876,autoEligible:true,ecu_type:'Bosch EDC17C46',make_name:'VW',model_name:'Golf',name:'2.0 TDI'};
+ const admin='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+ let role='dealer',correction=null,writes=0;
+ process.env.SUPABASE_URL='https://supabase.invalid';process.env.SUPABASE_SERVICE_ROLE_KEY='fake-service';process.env.SUPABASE_ANON_KEY='fake-anon';
+ global.fetch=async(url,opt={})=>{
+  const u=new URL(url);assert.equal(u.hostname,'supabase.invalid');
+  if(u.pathname==='/auth/v1/user')return Response.json({id:admin,email_confirmed_at:'2026-01-01',app_metadata:{role}});
+  if(u.pathname.endsWith('/th_catalogue'))return Response.json([{data:engine}]);
+  if(u.pathname.endsWith('/th_catalogue_ecu_overrides'))return Response.json(correction?[correction]:[]);
+  if(u.pathname.endsWith('/rpc/gochip_correct_ecu_v3282')){
+   assert.equal(role,'admin');writes++;
+   const b=JSON.parse(opt.body);assert.equal(b.p_engine,9876);assert.equal(b.p_actor,admin);
+   correction=b.p_ecu===null?null:{source_ecu:engine.ecu_type,corrected_ecu:b.p_ecu,reason:b.p_reason};
+   return Response.json(true);
+  }
+  assert.fail('Unexpected URL '+u.pathname);
+ };
+ const send=async(body)=>{const out={code:200};const res={setHeader(){},status(n){out.code=n;return this;},end(){return this;},json(d){out.data=d;return this;}};await manage({method:'POST',headers:{authorization:'Bearer mock'},body},res);return out;};
+ try{
+  const b={action:'correct-ecu',engineId:9876,ecu:'Bosch EDC17CP14',reason:'Verified original ECU identification',confirm:9876};
+  assert.equal((await send(b)).code,403);assert.equal(writes,0);
+  role='admin';assert.equal((await send({...b,confirm:42})).code,400);assert.equal(writes,0);
+  const r=await send(b);assert.equal(r.code,200);assert.equal(writes,1);assert.equal(r.data.supplierEcu,'Bosch EDC17C46');assert.equal(r.data.correction.corrected_ecu,'Bosch EDC17CP14');
+  assert.equal((await send({action:'correct-ecu',engineId:9876,ecu:null,confirm:9876})).code,200);assert.equal(correction,null);
+ }finally{global.fetch=oldFetch;for(const k of Object.keys(process.env))if(!(k in oldEnv))delete process.env[k];Object.assign(process.env,oldEnv);}
+});
+test('dealer catalogue spec exposes corrected display reference but retains original supplier ECU and hides correction metadata',async()=>{
+ const catalogue=require('../api/catalogue'),oldFetch=global.fetch,oldEnv={...process.env};
+ const engine={id:9876,autoEligible:true,ecu_type:'Bosch EDC17C46'};
+ let source='Bosch EDC17C46';
+ process.env.SUPABASE_URL='https://supabase.invalid';process.env.SUPABASE_SERVICE_ROLE_KEY='fake-service';
+ global.fetch=async(url)=>{
+  const u=new URL(url);assert.equal(u.hostname,'supabase.invalid');
+  if(u.pathname.endsWith('/th_catalogue'))return Response.json([{data:engine}]);
+  if(u.pathname.endsWith('/th_catalogue_ecu_overrides'))return Response.json([{source_ecu:source,corrected_ecu:'Bosch EDC17CP14',reason:'private',updated_by:'private'}]);
+  assert.fail('Unexpected URL '+u.pathname);
+ };
+ const invoke=async()=>{const out={code:200};const res={setHeader(){},status(n){out.code=n;return this;},json(d){out.data=d;return this;}};await catalogue({method:'GET',query:{type:'spec',id:'9876'}},res);return out;};
+ try{const out=await invoke();assert.equal(out.code,200);assert.equal(out.data.ecu_type,'Bosch EDC17CP14');assert.equal(out.data.supplier_ecu_type,'Bosch EDC17C46');assert.equal(out.data.reason,undefined);assert.equal(out.data.updated_by,undefined);source='old source';assert.equal((await invoke()).data.ecu_type,'Bosch EDC17C46');}
+ finally{global.fetch=oldFetch;for(const k of Object.keys(process.env))if(!(k in oldEnv))delete process.env[k];Object.assign(process.env,oldEnv);}
 });

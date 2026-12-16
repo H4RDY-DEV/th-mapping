@@ -22,7 +22,7 @@ module.exports=async(req,res)=>{
     const existing=await db('/rest/v1/gochip_events?digest=eq.'+digest+'&select=digest');
     if(!existing.length){try{await db('/rest/v1/gochip_events','POST',{digest,payload});}catch(e){if(!(await db('/rest/v1/gochip_events?digest=eq.'+digest+'&select=digest')).length)throw e;}}
     if(ref&&delivery.enabled()){
-      const [o]=await db('/rest/v1/file_orders?gochip_file_id=eq.'+encodeURIComponent(ref.fileId)+'&gochip_state=eq.submitted&gochip_delivery_state=eq.waiting&select=id');
+      const [o]=await db('/rest/v1/file_orders?gochip_file_id=eq.'+encodeURIComponent(ref.fileId)+'&gochip_state=eq.submitted&or=(gochip_delivery_state.eq.waiting,and(gochip_review_required.eq.true,gochip_delivery_state.eq.review))&select=id');
       // Query the authenticated status API; never act on webhook status alone.
       if(o)await delivery.syncOrder(o.id);
     }

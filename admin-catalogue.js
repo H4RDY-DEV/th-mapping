@@ -20,6 +20,7 @@
    for(const o of d.orders){
     const a=el('article','',$('orders'),'supplier-order');
     el('h3',[o.details?.make,o.details?.model,o.details?.displayEngine||o.details?.engine].filter(Boolean).join(' ')||o.id,a);
+    if(o.gochip_review_required)tag(a,'Supplier engineer assessment','warn');
     tag(a,o.stage==='stage1'?'Stage 1':o.stage==='stage2'?'Stage 2':o.stage,'');
     tag(a,o.gochip_delivery_state==='delivered'?'Returned · hash verified':o.gochip_delivery_state||'Waiting',o.gochip_delivery_state==='delivered'?'ok':o.gochip_delivery_state==='review'?'warn':'');
     el('p','Supplier: '+(o.gochip_status||'unknown')+' · '+o.gochip_state,a);
@@ -30,17 +31,40 @@
     if(o.gochip_delivery_error)el('p',o.gochip_delivery_error,a,'supplier-error');
     if(['delivered','manual_credit'].includes(o.gochip_state))continue;
     const actions=el('div','',a,'supplier-actions');
-    for(const [action,label] of [['poll',d.autoReturn?'Check & return if ready':'Check supplier status'],['manual','Enable manual handling']]){
+    for(const [action,label] of [['poll',d.autoReturn&&!o.gochip_review_required?'Check & return if ready':'Check supplier status'],['manual','Enable manual handling']]){
       if(action==='poll'&&!o.gochip_file_id)continue;
       if(action==='manual'&&(o.gochip_state==='submitting'||(o.gochip_delivery_state==='downloading'&&Date.now()-new Date(o.gochip_delivery_started_at).getTime()<300000)))continue;
       const b=el('button',label,actions);
       b.onclick=async()=>{
-       if(action==='manual'&&!confirm('Confirm this supplier order has been reconciled in the portal. This does not cancel or refund the supplier order.'))return;
+       if(action==='manual'&&!confirm(o.gochip_review_required?'Confirm you have independently verified the returned calibration and reconciled it in the supplier portal. This enables manual handling but does not return a file.':'Confirm this supplier order has been reconciled in the portal. This does not cancel or refund the supplier order.'))return;
        b.disabled=true;try{const r=await call({id:o.id,action,confirm:o.id});await load();$('message').textContent=r.message||(r.state==='delivered'?'Verified file returned to dealer.':'Supplier status: '+(r.status||r.state)+' · '+r.state);}catch(e){$('message').textContent=e.message;}finally{b.disabled=false;}
       };
     }
    }
   }catch(e){$('message').textContent=e.message;}finally{$('refresh').disabled=false;}
  }
+ let correction=null,correctionBusy=false;
+ const ecuStatus=$('ecu-lookup-status');
+ function busy(on){correctionBusy=on;$('ecu-lookup').querySelector('button').disabled=on;$('ecu-engine-id').disabled=on;$('ecu-save').disabled=on;$('ecu-remove').disabled=on||!correction?.correction;}
+ function showCorrection(d){
+  correction=d;$('ecu-record').hidden=false;
+  $('ecu-vehicle').textContent=d.vehicle+' · ID '+d.engineId;
+  $('ecu-provider').textContent='Supplier ECU (unchanged): '+(d.supplierEcu||'Not supplied');
+  $('ecu-local').textContent=d.correction?'Local ECU: '+d.correction.corrected_ecu+(d.stale?' (supplier changed; reverify before saving)':''):'No local correction';
+  $('ecu-corrected').value=d.correction?.corrected_ecu||'';$('ecu-reason').value=d.correction?.reason||'';
+ }
+ $('ecu-engine-id').oninput=()=>{correction=null;$('ecu-record').hidden=true;};
+ async function lookup(){if(correctionBusy)return;const engineId=Number($('ecu-engine-id').value);if(!Number.isSafeInteger(engineId)||engineId<=0){ecuStatus.textContent='Enter a numeric engine ID.';return;}correction=null;$('ecu-record').hidden=true;busy(true);ecuStatus.textContent='Looking up engine…';try{showCorrection(await call({action:'catalogue-ecu',engineId}));ecuStatus.textContent='Check the exact engine and ECU before changing the local reference.';}catch(e){ecuStatus.textContent=e.message;}finally{busy(false);}}
+ $('ecu-lookup').onsubmit=e=>{e.preventDefault();lookup();};
+ async function saveCorrection(clear=false){
+  if(!correction||correctionBusy)return;
+  const engineId=correction.engineId;
+  const ecu=clear?null:$('ecu-corrected').value.trim(),reason=$('ecu-reason').value.trim();
+  if(!clear&&(!ecu||!reason)){ecuStatus.textContent='Enter the independently verified ECU and reason.';return;}
+  if(!confirm((clear?'Remove local correction for ':'Save local ECU correction for ')+correction.vehicle+'? Supplier ECU and engine ID stay unchanged.'))return;
+  busy(true);try{showCorrection(await call({action:'correct-ecu',engineId,ecu,reason,confirm:engineId}));ecuStatus.textContent=clear?'Local correction removed.':'Local ECU reference saved. Supplier mismatches still require engineer assessment.';}catch(e){ecuStatus.textContent=e.message;}finally{busy(false);}
+ }
+ $('ecu-save-form').onsubmit=e=>{e.preventDefault();saveCorrection();};$('ecu-remove').onclick=()=>saveCorrection(true);
+ const initialId=new URLSearchParams(location.search).get('engineId');if(initialId&&/^\d+$/.test(initialId)){$('ecu-engine-id').value=initialId;lookup();}
  $('refresh').onclick=load;load();
 })();
