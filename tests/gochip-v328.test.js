@@ -295,3 +295,28 @@ test('dealer catalogue spec exposes corrected display reference but retains orig
  try{const out=await invoke();assert.equal(out.code,200);assert.equal(out.data.ecu_type,'Bosch EDC17CP14');assert.equal(out.data.supplier_ecu_type,'Bosch EDC17C46');assert.equal(out.data.reason,undefined);assert.equal(out.data.updated_by,undefined);source='old source';assert.equal((await invoke()).data.ecu_type,'Bosch EDC17C46');}
  finally{global.fetch=oldFetch;for(const k of Object.keys(process.env))if(!(k in oldEnv))delete process.env[k];Object.assign(process.env,oldEnv);}
 });
+test('session uses documented key-only JSON and exact Origin / Referer without exposing token',async()=>{
+ const old=global.fetch,env={...process.env};
+ Object.assign(process.env,{GOCHIP_DOMAIN:' Example.Invalid ',GOCHIP_API_KEY:' fake-key ',GOCHIP_API_URL:'https://gochiptuningfiles.com'});
+ global.fetch=async(url,o)=>{
+  assert.equal(url,'https://gochiptuningfiles.com/api/widget/v1/session');
+  assert.deepEqual(JSON.parse(o.body),{key:'fake-key'});
+  assert.equal(o.headers.Origin,'https://example.invalid');assert.equal(o.headers.Referer,'https://example.invalid/');
+  assert.equal(o.headers.Accept,'application/json');assert.equal(o.redirect,'error');
+  return Response.json({data:{token:'secret-session-token',demo:false}});
+ };
+ try{assert.equal(await gc.session(),'secret-session-token');}
+ finally{global.fetch=old;for(const k of Object.keys(process.env))if(!(k in env))delete process.env[k];Object.assign(process.env,env);}
+});
+test('403 diagnostics disclose safe provider code, request ID, and response type, not key, token or raw response',async()=>{
+ const old=global.fetch,env={...process.env};
+ Object.assign(process.env,{GOCHIP_DOMAIN:'example.invalid',GOCHIP_API_KEY:'gcf_live_MYSECRET',GOCHIP_API_URL:'https://gochiptuningfiles.com'});
+ try{
+  global.fetch=async()=>Response.json({error:{code:'KEY_INACTIVE',message:'Secret gcf_live_MYSECRET'}},{status:403,headers:{'x-request-id':'abc-123'}});
+  await assert.rejects(gc.session(),e=>{const msg=gc.sessionDiagnostic(e);assert.match(msg,/HTTP 403/);assert.match(msg,/KEY_INACTIVE/);assert.match(msg,/abc-123/);assert.match(msg,/JSON API response/);assert.match(msg,/https:\/\/example.invalid/);assert.doesNotMatch(msg,/MYSECRET/);return true;});
+  global.fetch=async()=>new Response('<html>Forbidden</html>',{status:403,headers:{'cf-ray':'123-ab'}});
+  await assert.rejects(gc.session(),e=>{assert.match(gc.sessionDiagnostic(e),/Non-JSON response/);assert.doesNotMatch(gc.sessionDiagnostic(e),/<html>/);return true;});
+  global.fetch=async()=>Response.json({error:{code:'gcf_live_MYSECRET'}},{status:403,headers:{'x-request-id':'gcf_live_MYSECRET'}});
+  await assert.rejects(gc.session(),e=>{assert.doesNotMatch(gc.sessionDiagnostic(e),/MYSECRET/);return true;});
+ }finally{global.fetch=old;for(const k of Object.keys(process.env))if(!(k in env))delete process.env[k];Object.assign(process.env,env);}
+});
