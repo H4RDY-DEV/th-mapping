@@ -15,8 +15,8 @@ test('exact provider service keys; economy replaces Stage 1; unknown extras neve
  assert.deepEqual(submit.servicesFor({...fixture(),details:{extras:['dpf','egr','adblue','popcorn','vmax']}}),['stage1','dpf_delete','egr_delete','adblue_delete','hardcut_popcorn','vmax_delete']);
  assert.deepEqual(submit.servicesFor({...fixture(),details:{extras:['economy','sport','flaps','startstop','cold']}}),['eco_tuning','sport_display','exhaust_flap','start_stop_off','cold_start_off']);
  assert.deepEqual(submit.servicesFor({...fixture(),details:{extras:['o2','gpf','pops','dtc','swirl','rpm']}}),['stage1','lambda_delete','gpf_delete','pops_bangs','dtc_off','swirl_flaps','rev_limit_up']);
- for(const x of ['launch','launch_control','hot','map','oil','limited','tcu_stage2','cvn'])assert.equal(submit.servicesFor({...fixture(),details:{extras:[x,'vmax']}}),null);
- assert.equal(submit.servicesFor({...fixture(),stage:'stage3'}),null);
+ for(const x of ['launch','launch_control','hot','map','oil','limited','cvn'])assert.equal(submit.servicesFor({...fixture(),details:{extras:[x,'vmax']}}),null);
+ assert.deepEqual(submit.servicesFor({...fixture(),stage:'stage3'}),['stage3']);
  assert.equal(submit.servicesFor({...fixture(),details:{}}),null);
 });
 test('compatibility restrictions and declared use; never drop an incompatible extra',()=>{
@@ -84,7 +84,7 @@ test('delivery preconditions and binary sanity checks',()=>{
 function mock({status='done',header=sha,stored=bytes,order=fixture(),failFinish=false,downloadStatus=200}={}){
  let state=structuredClone(order),downloads=0,upload=0,returns=0,claims=0;
  const originalFetch=global.fetch;
- process.env.GOCHIP_API_KEY='fake-key';process.env.GOCHIP_DOMAIN='example.invalid';process.env.SUPABASE_URL='https://supabase.invalid';process.env.SUPABASE_SERVICE_ROLE_KEY='fake-storage-key';
+ process.env.GCF_API_KEY='fake-key';process.env.GOCHIP_API_KEY='fake-key';process.env.GOCHIP_DOMAIN='th-mapping.vercel.app';process.env.SUPABASE_URL='https://supabase.invalid';process.env.SUPABASE_SERVICE_ROLE_KEY='fake-storage-key';
  const json=o=>Response.json(o);
  global.fetch=async(url,options={})=>{
   const u=new URL(url),method=options.method||'GET',p=u.pathname;
@@ -149,19 +149,26 @@ test('bad download hash, storage mismatch, failed final commit and HTTP errors h
  }
 });
 
-async function mockSubmit({extras=['dpf','egr'],control={funding_blocked:false,trial_order_id:null},response='accepted',trial=true,testDealer=dealer,claim='claimed',dryRun=false,sessionStatus=200,missingEligibility=false,priorClaim=false,catalogueEcu='Bosch MED9.1',signature='MED9.1',override=null,changed=false,invalid=false}={}){
+async function mockSubmit({extras=['dpf','egr'],control={funding_blocked:false,trial_order_id:null},response='accepted',trial=true,testDealer=dealer,claim='claimed',supplierQuote={credits:1,greenEligible:false,greenCredits:0,redCredits:1,onRequest:false},quoteStatus=200,quoteError='INSUFFICIENT_CREDITS',stage='stage1',details={},dryRun=false,sessionStatus=200,sessionCode='INVALID_KEY',optionsStatus=200,optionsResponse=null,optionsErrorCode='DOMAIN_MISMATCH',missingEligibility=false,priorClaim=false,catalogueEcu='Bosch MED9.1',signature='MED9.1',override=null,changed=false,invalid=false}={}){
  const originalFetch=global.fetch, originalEnv={...process.env};
  const orig=Buffer.alloc(8192,invalid?0:17);if(!invalid&&signature)orig.write(signature,128);
  const scan=require('../lib/ecu-check').inspect(orig);
  const d={id:9876,autoEligible:!missingEligibility,make_name:'Volkswagen',model_name:'Golf',name:'2.0 TDI',ecu_type:catalogueEcu,fuel_type:'diesel',year_start:2015,stage1_hp:150,stage1_tq:350};
- const o={...fixture(),gochip_state:'manual',gochip_file_id:null,gochip_engine_id:priorClaim?9876:null,path:dealer+'/'+id+'/original.bin',details:{extras,providerEngineId:d.id,make:d.make_name,model:d.model_name,displayEngine:d.name,validation:changed?{...scan,sha256:'b'.repeat(64)}:scan,intendedUse:'motorsport',legalUseConfirmed:true,serviceNote:'Requested calibration for lawful closed-course use.'}};
- const patches=[],rpcCalls=[],payloads=[];
- Object.assign(process.env,{GOCHIP_ENABLED:'true',GOCHIP_AUTO_RETURN:'false',GOCHIP_TRIAL_MODE:String(trial),GOCHIP_TRIAL_DEALER_ID:testDealer,GOCHIP_API_KEY:'fake-key',GOCHIP_DOMAIN:'example.invalid',GOCHIP_API_URL:'https://gochiptuningfiles.com'});
+ const o={...fixture(),stage,gochip_state:'manual',gochip_file_id:null,gochip_engine_id:priorClaim?9876:null,path:dealer+'/'+id+'/original.bin',details:{extras,providerEngineId:d.id,make:d.make_name,model:d.model_name,displayEngine:d.name,validation:changed?{...scan,sha256:'b'.repeat(64)}:scan,intendedUse:'motorsport',legalUseConfirmed:true,serviceNote:'Requested calibration for lawful closed-course use.',...details}};
+ const patches=[],rpcCalls=[],payloads=[],requests=[];
+ Object.assign(process.env,{GOCHIP_ENABLED:'true',GOCHIP_AUTO_RETURN:'false',GOCHIP_TRIAL_MODE:String(trial),GOCHIP_TRIAL_DEALER_ID:testDealer,GCF_API_KEY:'fake-key',GOCHIP_API_KEY:'fake-key',GOCHIP_DOMAIN:'th-mapping.vercel.app',GOCHIP_API_URL:'https://gochiptuningfiles.com'});
  global.fetch=async(url,opt={})=>{
   const u=new URL(url);
   if(u.hostname==='supabase.invalid')return new Response(orig);
   assert.equal(u.hostname,'gochiptuningfiles.com');
-  if(u.pathname.endsWith('/session'))return sessionStatus===200?Response.json({data:{token:'test-bearer'}}):Response.json({error:{code:'INVALID_KEY'}},{status:sessionStatus});
+  requests.push(u.pathname);assert.equal(opt.headers.Origin,'https://th-mapping.vercel.app');
+  if(u.pathname.endsWith('/session'))return sessionStatus===200?Response.json({data:{token:'test-bearer'}}):Response.json({error:{code:sessionCode}},{status:sessionStatus});
+  if(u.pathname.endsWith('/order-options')){
+   assert.equal(opt.method,'GET');assert.equal(opt.body,undefined);assert.equal(opt.headers.Authorization,'Bearer test-bearer');
+   assert.equal(u.searchParams.get('engineId'),'9876');assert.equal(rpcCalls.length,0);
+   return optionsStatus===200?Response.json(optionsResponse??{data:{engineId:9876,services:submit.servicesFor(o).map(key=>({key,compatible:true}))}}):Response.json({error:{code:optionsErrorCode,message:'Service options rejected'}},{status:optionsStatus,headers:{'x-request-id':'opts-request-123'}});
+  }
+  if(u.pathname.endsWith('/quote')){assert.equal(opt.method,'POST');assert.equal(opt.headers.Authorization,'Bearer test-bearer');assert.deepEqual(JSON.parse(opt.body),{engineId:9876,services:submit.servicesFor(o)});assert.equal(rpcCalls.length,0);return quoteStatus===200?Response.json({data:supplierQuote}):Response.json({error:{code:quoteError,message:'Insufficient credits'}},{status:quoteStatus});}
   if(u.pathname.endsWith('/files')){
    payloads.push(JSON.parse(opt.body));
    if(response==='credit')return Response.json({error:{code:'INSUFFICIENT_CREDITS',message:'Insufficient credits'}},{status:400});
@@ -178,8 +185,8 @@ async function mockSubmit({extras=['dpf','egr'],control={funding_blocked:false,t
   if(path.includes('/th_catalogue_ecu_overrides?'))return override?[override]:[];
   assert.fail('Unexpected db request');
  };
- const rpc=async(name,body)=>{rpcCalls.push({name,body});return name==='gochip_claim_v3282'?claim:true;};
- try{const result=await submit({o,sb,rpc,dryRun,base:()=> 'https://supabase.invalid',key:()=> 'fake-key'});return {result,patches,rpcCalls,payloads,orig};}
+ const rpc=async(name,body)=>{rpcCalls.push({name,body});return name==='gochip_claim_v3285'?claim:true;};
+ try{const result=await submit({o,sb,rpc,dryRun,base:()=> 'https://supabase.invalid',key:()=> 'fake-key'});return {result,patches,rpcCalls,payloads,requests,orig};}
  finally{global.fetch=originalFetch;for(const k of Object.keys(process.env))if(!(k in originalEnv))delete process.env[k];Object.assign(process.env,originalEnv);}
 }
 test('mock paid POST sends full services array, original raw base64, correct trial claim and notes',async()=>{
@@ -223,7 +230,7 @@ test('C46 catalogue / CP14 signature sends all selected services for supplier en
  assert.equal(r.result,'supplier-review');assert.equal(r.payloads.length,1);
  assert.deepEqual(r.payloads[0].services,['stage1','dpf_delete','hardcut_popcorn','vmax_delete']);
  assert.equal(r.payloads[0].skipAutoReco,true);assert.match(r.payloads[0].note,/EDC17C46/);assert.match(r.payloads[0].note,/EDC17CP14/);
- assert.equal(r.rpcCalls[0].name,'gochip_claim_v3282');assert.equal(r.rpcCalls[0].body.p_review,true);
+ assert.equal(r.rpcCalls[0].name,'gochip_claim_v3285');assert.equal(r.rpcCalls[0].body.p_review,true);
  assert.equal(r.patches.at(-1).gochip_state,'submitted');assert.equal(r.patches.at(-1).gochip_delivery_state,'review');
 });
 test('local correction never enables automatic matching against conflicting supplier catalogue',async()=>{
@@ -297,11 +304,11 @@ test('dealer catalogue spec exposes corrected display reference but retains orig
 });
 test('session uses documented key-only JSON and exact Origin / Referer without exposing token',async()=>{
  const old=global.fetch,env={...process.env};
- Object.assign(process.env,{GOCHIP_DOMAIN:' Example.Invalid ',GOCHIP_API_KEY:' fake-key ',GOCHIP_API_URL:'https://gochiptuningfiles.com'});
+ Object.assign(process.env,{GOCHIP_DOMAIN:' TH-Mapping.Vercel.App ',GCF_API_KEY:' fake-key ',GOCHIP_API_KEY:'',VERCEL_URL:'th-mapping-preview.vercel.app',GOCHIP_API_URL:'https://gochiptuningfiles.com'});
  global.fetch=async(url,o)=>{
   assert.equal(url,'https://gochiptuningfiles.com/api/widget/v1/session');
   assert.deepEqual(JSON.parse(o.body),{key:'fake-key'});
-  assert.equal(o.headers.Origin,'https://example.invalid');assert.equal(o.headers.Referer,'https://example.invalid/');
+  assert.equal(o.headers.Origin,'https://th-mapping.vercel.app');assert.equal(o.headers.Referer,'https://th-mapping.vercel.app/');
   assert.equal(o.headers.Accept,'application/json');assert.equal(o.redirect,'error');
   return Response.json({data:{token:'secret-session-token',demo:false}});
  };
@@ -310,13 +317,173 @@ test('session uses documented key-only JSON and exact Origin / Referer without e
 });
 test('403 diagnostics disclose safe provider code, request ID, and response type, not key, token or raw response',async()=>{
  const old=global.fetch,env={...process.env};
- Object.assign(process.env,{GOCHIP_DOMAIN:'example.invalid',GOCHIP_API_KEY:'gcf_live_MYSECRET',GOCHIP_API_URL:'https://gochiptuningfiles.com'});
+ Object.assign(process.env,{GOCHIP_DOMAIN:'th-mapping.vercel.app',GCF_API_KEY:'',GOCHIP_API_KEY:'gcf_live_MYSECRET',GOCHIP_API_URL:'https://gochiptuningfiles.com'});
  try{
   global.fetch=async()=>Response.json({error:{code:'KEY_INACTIVE',message:'Secret gcf_live_MYSECRET'}},{status:403,headers:{'x-request-id':'abc-123'}});
-  await assert.rejects(gc.session(),e=>{const msg=gc.sessionDiagnostic(e);assert.match(msg,/HTTP 403/);assert.match(msg,/KEY_INACTIVE/);assert.match(msg,/abc-123/);assert.match(msg,/JSON API response/);assert.match(msg,/https:\/\/example.invalid/);assert.doesNotMatch(msg,/MYSECRET/);return true;});
+  await assert.rejects(gc.session(),e=>{const msg=gc.sessionDiagnostic(e);assert.match(msg,/HTTP 403/);assert.match(msg,/KEY_INACTIVE/);assert.match(msg,/abc-123/);assert.match(msg,/JSON API response/);assert.match(msg,/https:\/\/th-mapping.vercel.app/);assert.doesNotMatch(msg,/MYSECRET/);return true;});
   global.fetch=async()=>new Response('<html>Forbidden</html>',{status:403,headers:{'cf-ray':'123-ab'}});
   await assert.rejects(gc.session(),e=>{assert.match(gc.sessionDiagnostic(e),/Non-JSON response/);assert.doesNotMatch(gc.sessionDiagnostic(e),/<html>/);return true;});
   global.fetch=async()=>Response.json({error:{code:'gcf_live_MYSECRET'}},{status:403,headers:{'x-request-id':'gcf_live_MYSECRET'}});
   await assert.rejects(gc.session(),e=>{assert.doesNotMatch(gc.sessionDiagnostic(e),/MYSECRET/);return true;});
  }finally{global.fetch=old;for(const k of Object.keys(process.env))if(!(k in env))delete process.env[k];Object.assign(process.env,env);}
+});
+
+test('service options are checked before claim, all selected extras remain in paid request, never query prices',async()=>{
+ const r=await mockSubmit();
+ assert.deepEqual(r.requests,['/api/widget/v1/session','/api/widget/v1/order-options','/api/widget/v1/quote','/api/widget/v1/files']);
+ assert.deepEqual(r.payloads[0].services,['stage1','dpf_delete','egr_delete']);
+ const d=await mockSubmit({dryRun:true});
+ assert.deepEqual(d.requests,['/api/widget/v1/session','/api/widget/v1/order-options','/api/widget/v1/quote']);
+ assert.match(d.result.message,/order-options/);
+ assert.equal(d.rpcCalls.length,0);assert.equal(d.patches.length,0);
+});
+test('unknown schema, wrong engine, explicit incompatibility or conflict blocks reservation and charge',async()=>{
+ for(const response of [
+  {data:{services:['stage1','dpf_delete','egr_delete']}},
+  {data:{engineId:555,compatibleServices:['stage1','dpf_delete','egr_delete']}},
+  {data:{services:[{key:'stage1',compatible:true},{key:'dpf_delete',compatible:false},{key:'egr_delete',compatible:true}]}},
+  {data:{compatibleServices:['stage1','dpf_delete','egr_delete'],incompatibleServices:['dpf_delete']}}
+ ]){
+  const r=await mockSubmit({optionsResponse:response});
+  assert.equal(r.result,'manual');assert.equal(r.payloads.length,0);assert.equal(r.rpcCalls.length,0);
+  assert.match(r.patches.at(-1).gochip_delivery_error,/no paid order submitted/);
+ }
+});
+test('compatibility parser accepts explicit positive approvals but never bare names or pricing',()=>{
+ const {assess}=require('../lib/gochip-order-options'),wanted=['stage1','dpf_delete'];
+ assert.equal(assess({data:{compatibleServices:wanted}},9876,wanted).ok,true);
+ assert.equal(assess({data:{compatibility:{stage1:true,dpf_delete:true}}},9876,wanted).ok,true);
+ assert.equal(assess({data:{services:[{key:'stage1',price:1},{key:'dpf_delete',price:1}]}},9876,wanted).ok,false);
+ assert.equal(assess({data:{'private_secret_value':{token:'private_secret_value'}}},9876,wanted).shape.includes('private_secret_value'),false);
+});
+test('documented 403 codes and order-options failure identify actual endpoints, no charges or prices endpoint',async()=>{
+ for(const code of ['ORIGIN_REQUIRED','DOMAIN_MISMATCH','ADDON_NOT_ACTIVE']){
+  const r=await mockSubmit({sessionStatus:403,sessionCode:code,dryRun:true});
+  assert.equal(r.result.ok,false);assert.match(r.result.message,new RegExp(code));assert.match(r.result.message,/widget\/v1\/session/);
+  assert.equal(r.payloads.length,0);
+ }
+ const r=await mockSubmit({optionsStatus:403,optionsErrorCode:'ADDON_NOT_ACTIVE',dryRun:true});
+ assert.equal(r.result.ok,false);assert.match(r.result.message,/ADDON_NOT_ACTIVE/);assert.match(r.result.message,/order-options\?engineId=9876/);assert.match(r.result.message,/opts-request-123/);
+ assert.equal(r.payloads.length,0);assert.equal(r.rpcCalls.length,0);assert.equal(r.patches.length,0);
+});
+test('legacy key supported, conflicting keys and nonregistered hostname rejected without network',async()=>{
+ const old=global.fetch,env={...process.env};
+ try{
+  Object.assign(process.env,{GOCHIP_DOMAIN:'th-mapping.vercel.app',GOCHIP_API_KEY:'legacy-key',GCF_API_KEY:'',GOCHIP_API_URL:'https://gochiptuningfiles.com'});
+  let calls=0;
+  global.fetch=async(url,o)=>{calls++;assert.equal(o.headers.Origin,'https://th-mapping.vercel.app');assert.deepEqual(JSON.parse(o.body),{key:'legacy-key'});return Response.json({data:{token:'fake'}});};
+  assert.equal(await gc.session(),'fake');assert.equal(calls,1);
+  process.env.GCF_API_KEY='different-key';
+  await assert.rejects(gc.session(),e=>{assert.match(gc.sessionDiagnostic(e),/differ/);return true;});assert.equal(calls,1);
+  delete process.env.GCF_API_KEY;process.env.GOCHIP_DOMAIN='https://th-mapping.vercel.app';
+  await assert.rejects(gc.session(),e=>{assert.match(gc.sessionDiagnostic(e),/hostname only/);return true;});assert.equal(calls,1);
+ }finally{global.fetch=old;for(const k of Object.keys(process.env))if(!(k in env))delete process.env[k];Object.assign(process.env,env);}
+});
+test('top-level JSON error is preserved and current bearer is redacted',async()=>{
+ const old=global.fetch,env={...process.env};
+ try{
+  process.env.GCF_API_KEY='secret-key';process.env.GOCHIP_API_KEY='';process.env.GOCHIP_API_URL='https://gochiptuningfiles.com';
+  global.fetch=async()=>Response.json({code:'DOMAIN_MISMATCH',message:'Rejected SECRET-KEY and opaque-session-value'}, {status:403});
+  await assert.rejects(gc.request('order-options?engineId=123',undefined,'opaque-session-value'),e=>{const m=gc.providerDiagnostic(e,'order-options?engineId=123');assert.match(m,/DOMAIN_MISMATCH/);assert.doesNotMatch(m,/SECRET-KEY|opaque-session-value/);return true;});
+ }finally{global.fetch=old;for(const k of Object.keys(process.env))if(!(k in env))delete process.env[k];Object.assign(process.env,env);}
+});
+test('ambiguous file POST retains redacted diagnostics and never retries',async()=>{
+ const r=await mockSubmit({response:'uncertain'});
+ assert.equal(r.result,'uncertain');assert.equal(r.payloads.length,1);
+ assert.match(r.patches.at(-1).gochip_delivery_error,/HTTP 503/);
+ assert.match(r.patches.at(-1).gochip_delivery_error,/widget\/v1\/files/);
+ assert.match(r.patches.at(-1).gochip_delivery_error,/do not resubmit/);
+});
+
+test('catalogue exactly matches all 31 screenshot keys in the five requested groups',()=>{
+ const menu=require('../extras.json'),cfg=require('../gochip-options.json');
+ assert.deepEqual(Object.keys(menu.stages),['eco_tuning','stage1','stage1plus','stage2','stage3']);
+ assert.deepEqual(Object.keys(menu.groups),['Emissions solutions','Drivability','Exhaust & sound','Gearbox']);
+ const actual=Object.fromEntries(Object.entries(menu.groups).map(([g,items])=>[g,Object.keys(items).map(k=>cfg.map[k])]));
+ assert.deepEqual(actual,{
+  'Emissions solutions':['egr_delete','dpf_delete','adblue_delete','gpf_delete','decat','lambda_delete','dtc_off','swirl_flaps'],
+  'Drivability':['vmax_delete','boost_launch','no_lift_shift','rev_limit_up','cold_start_off','start_stop_off','throttle_response','sport_display','multimap'],
+  'Exhaust & sound':['pops_bangs','hardcut_popcorn','rolling_antilag','exhaust_flap','active_sound_off'],
+  'Gearbox':['tcu_tune','tcu_stage2','tcu_stage3','tcu_stage4']
+ });
+ assert.equal(Object.keys(menu.stages).length+Object.values(actual).flat().length,31);
+});
+test('economy, Stage 1+, options-only and new service keys map exactly; one gearbox stage',()=>{
+ for(const stage of ['eco_tuning','stage1plus','stage2','stage3'])assert.deepEqual(submit.servicesFor({...fixture(),stage}),[stage]);
+ assert.deepEqual(submit.servicesFor({...fixture(),stage:'options',details:{extras:['throttle_response','active_sound_off']}}),['throttle_response','active_sound_off']);
+ assert.deepEqual(submit.servicesFor({...fixture(),stage:'options',details:{extras:['tcu_stage4']}}),['tcu_stage4']);
+ assert.equal(submit.servicesFor({...fixture(),details:{extras:['tcu_stage2','tcu_stage3']}}),null);
+ assert.equal(submit.servicesFor({...fixture(),stage:'options'}),null);
+});
+test('submission consent replaces individual checkbox; legacy declared use retained, no automatic off-road declaration fabricated',()=>{
+ const d={extras:['dpf'],termsVersion:service.config.termsVersion,termsAcceptedAt:'2026-12-16T12:00:00Z'};
+ const diesel={fuel_type:'diesel',make_name:'Volkswagen',year_start:2015};
+ assert.deepEqual(service.route({...fixture(),details:d},diesel).services,['stage1','dpf_delete']);
+ assert.equal(service.route({...fixture(),details:{...d,termsAcceptedAt:null}},diesel).services,undefined);
+ assert.equal(service.route({...fixture(),details:d},{...diesel,fuel_type:'petrol'}).services,undefined);
+});
+test('new unpriced packages require quotations and ordinary option pricing preserves debit',()=>{
+ const prices=require('../pricing-defaults.json').services;
+ assert.deepEqual(service.priceFor('stage1',['dpf'],prices),{quote:false,credits:10.25});
+ assert.deepEqual(service.priceFor('stage1plus',[],prices),{quote:true,credits:0});
+ assert.deepEqual(service.priceFor('stage1',['multimap'],prices),{quote:true,credits:0});
+ assert.deepEqual(service.priceFor('stage1plus',[],{...prices,stage1plus:12}),{quote:false,credits:12});
+ assert.deepEqual(service.priceFor('options',['tcu_stage2'],prices),{quote:true,credits:0});
+});
+test('quote rejects unverified, on-request, multi-credit or green-only trial and never reserves orders',async()=>{
+ for(const supplierQuote of [{credits:2,greenEligible:false,greenCredits:0,redCredits:2,onRequest:false},{credits:1,greenEligible:true,greenCredits:1,redCredits:0,onRequest:false},{credits:1,greenEligible:false,greenCredits:0,redCredits:1,onRequest:true},{credits:1}]){
+  const r=await mockSubmit({supplierQuote});assert.equal(r.result,'manual');assert.equal(r.payloads.length,0);assert.equal(r.rpcCalls.length,0);
+ }
+});
+test('TCU and combined ECU/TCU requests never send the wrong single read or reserve the supplier credit',async()=>{
+ for(const opts of [{stage:'options',extras:['tcu_tune'],details:{fileType:'TCU'}},{stage:'stage1',extras:['tcu_stage3'],details:{fileType:'ECU'}},{stage:'stage1plus',extras:[],details:{priceOnRequest:true}},{stage:'stage3',extras:[]}]){
+  const r=await mockSubmit(opts);assert.equal(r.result,'manual');assert.equal(r.payloads.length,0);assert.equal(r.rpcCalls.length,0);
+ }
+});
+test('eligible Stage 1+ and new ordinary extras can pass validated quote to supplier without dropping keys',async()=>{
+ const r=await mockSubmit({stage:'stage1plus',extras:['throttle_response','active_sound_off']});
+ assert.equal(r.result,'submitted');assert.deepEqual(r.payloads[0].services,['stage1plus','throttle_response','active_sound_off']);
+ const x=await mockSubmit({stage:'options',extras:['throttle_response']});assert.equal(x.result,'submitted');assert.deepEqual(x.payloads[0].services,['throttle_response']);
+});
+
+test('dealer submit records server-side terms acceptance, rejects obsolete/duplicate selections and does not invent intended use',async()=>{
+ const settings=require('../lib/site-settings'),oldLoad=settings.load,oldFetch=global.fetch,env={...process.env};
+ settings.load=async()=>({fileOpen:true});
+ const api=require('../api/credits'),defaults=require('../pricing-defaults.json');
+ Object.assign(process.env,{SUPABASE_URL:'https://supabase.invalid',SUPABASE_ANON_KEY:'test-anon',SUPABASE_SERVICE_ROLE_KEY:'test-service'});
+ const saved=[];
+ global.fetch=async(url,opt={})=>{
+  const u=new URL(url);assert.equal(u.hostname,'supabase.invalid');
+  if(u.pathname==='/auth/v1/user')return Response.json({id:dealer,email_confirmed_at:'2026-01-01',app_metadata:{dealer_approved:true}});
+  if(u.pathname.endsWith('/service_pricing'))return Response.json([{config:defaults}]);
+  if(u.pathname.includes('/storage/v1/object/info/'))return Response.json({size:8192});
+  if(u.pathname.includes('/storage/v1/object/ecu-private/'))return new Response(Buffer.alloc(8192,17));
+  if(u.pathname.endsWith('/rpc/submit_order')){saved.push(JSON.parse(opt.body));return Response.json(id);}
+  if(u.pathname.endsWith('/file_orders'))return Response.json([]);
+  assert.fail('Unexpected request '+u.pathname);
+ };
+ const request=async(patch={})=>{
+  const out={code:200};const res={setHeader(){},status(n){out.code=n;return this},json(d){out.data=d;return this}};
+  const body={action:'submit',order:id,stage:'stage1',expected_credits:10.25,details:{extras:['dpf'],filename:'original.bin',fileType:'ECU',transmission:'Automatic',termsVersion:service.config.termsVersion,termsAcceptedAt:'fake-client-time',intendedUse:'offroad',legalUseConfirmed:true},...patch};
+  await api({method:'POST',headers:{authorization:'Bearer test'},body},res);return out;
+ };
+ try{
+  assert.equal((await request()).code,200);assert.equal(saved.length,1);
+  const d=saved[0].p_details;assert.notEqual(d.termsAcceptedAt,'fake-client-time');assert.ok(Number.isFinite(Date.parse(d.termsAcceptedAt)));
+  assert.equal(d.intendedUse,undefined);assert.equal(d.legalUseConfirmed,undefined);assert.equal(d.priceOnRequest,false);
+  const base={filename:'file.bin',fileType:'ECU',termsVersion:service.config.termsVersion,transmission:'Automatic'};
+  assert.equal((await request({details:{...base,extras:['launch']}})).code,400);
+  assert.equal((await request({details:{...base,extras:['tcu_tune','tcu_stage2']}})).code,400);
+  assert.equal((await request({details:{...base,termsVersion:'old',extras:['dpf']}})).code,400);
+  assert.equal((await request({expected_credits:99})).code,400);
+  assert.equal(saved.length,1);
+  assert.equal((await request({stage:'stage1plus',expected_credits:0,details:{...base,extras:[]}})).code,200);
+  assert.equal(saved.at(-1).p_details.priceOnRequest,true);
+ }finally{settings.load=oldLoad;global.fetch=oldFetch;for(const k of Object.keys(process.env))if(!(k in env))delete process.env[k];Object.assign(process.env,env);}
+});
+test('confirmed credit error in read-only preflight sends funding alert without a paid POST',async()=>{
+ for(const [opts,code] of [[{quoteStatus:402},'QUOTE_PAYMENT_REJECTED'],[{optionsStatus:402,optionsErrorCode:'INSUFFICIENT_CREDITS'},'OPTIONS_PAYMENT_REJECTED']]){
+  const r=await mockSubmit(opts);assert.equal(r.result,'manual-credit');assert.equal(r.payloads.length,0);assert.equal(r.rpcCalls.length,1);assert.equal(r.rpcCalls[0].name,'gochip_credit_failure_v328');assert.equal(r.rpcCalls[0].body.p_code,code);
+  const d=await mockSubmit({...opts,dryRun:true});assert.equal(d.result.ok,false);assert.equal(d.rpcCalls.length,0);assert.equal(d.patches.length,0);
+ }
 });

@@ -24,51 +24,61 @@ if(w('upload')){
 }
 async function configurePricing(){
  if(!w('stages')||!pricing)return;
- w('extras').replaceChildren();
+ w('extras').replaceChildren();w('stages').replaceChildren();
  const draft=JSON.parse(sessionStorage.getItem('thDraft')||'null');
  if(!draft){w('config-status').textContent='Upload an original file first.';return;}
- const [opts,targets,apiOptions]=await Promise.all(['/extras.json','/performance.json','/gochip-options.json?v=328'].map(u=>fetch(u).then(r=>{if(!r.ok)throw Error('Configuration unavailable');return r.json();})));
+ const [opts,targets,apiOptions]=await Promise.all(['/extras.json?v=3285','/performance.json','/gochip-options.json?v=3285'].map(u=>fetch(u).then(r=>{if(!r.ok)throw Error('Configuration unavailable');return r.json();})));
  w('vehicle-summary').textContent=[draft.details.make,draft.details.model,draft.details.engine,draft.details.controller,draft.details.filename].join(' · ');
+ w('submission-terms').textContent=apiOptions.termsText;
+ const tcuRead=draft.details.fileType==='TCU';
+ const manualGear=/^manual$/i.test(draft.details.transmission||'');
+ const fuel=String(draft.details.fuel||'').toLowerCase();
+ let busy=false;
+ function option(root,id,name,stage,gear){
+  const l=document.createElement('label'),c=document.createElement('input'),s=document.createElement('small');
+  c.type=stage||gear?'radio':'checkbox';c.name=stage?'package':gear?'gearbox':'extra';c.value=id;
+  const price=pricing.services[id];s.textContent=id==='stage3'||price==null?'Price on request':price===0?'Included':(stage?'':'+')+price+' credits';
+  if(stage&&tcuRead||!stage&&!gear&&tcuRead||gear&&manualGear||apiOptions.dieselOnly.includes(id)&&fuel==='petrol'||apiOptions.petrolOnly.includes(id)&&fuel==='diesel'){
+   c.disabled=true;s.textContent='Not available for this file / vehicle';
+  }else if(gear)s.textContent+=' · engineer review';
+  l.append(c,document.createTextNode(name),s);root.append(l);
+ }
+ for(const [id,name] of Object.entries(opts.stages))option(w('stages'),id,name,true,false);
  for(const [group,items] of Object.entries(opts.groups)){
   const h=document.createElement('h4');h.textContent=group;w('extras').append(h);
   const grid=document.createElement('div');grid.className='extra-grid';
-  for(const [id,name] of Object.entries(items)){
-   const l=document.createElement('label'),c=document.createElement('input'),s=document.createElement('small');c.type='checkbox';c.value=id;
-   s.textContent=(pricing.services[id]===0?'Included':'+'+pricing.services[id]+' credits')+(Object.hasOwn(apiOptions.map,id)?' · automatic if eligible':' · engineer review');
-   l.append(c,document.createTextNode(name),s);grid.append(l);
-  }
+  const gear=group==='Gearbox';
+  for(const [id,name] of Object.entries(items))option(grid,id,name,false,gear);
   w('extras').append(grid);
+  if(gear){const clear=document.createElement('button');clear.type='button';clear.className='btn';clear.textContent='Clear gearbox selection';clear.onclick=()=>{if(busy)return;for(const x of grid.querySelectorAll('input'))x.checked=false;render();};w('extras').append(clear);}
  }
- for(const k of ['stage1','stage2'])w('stages').querySelector('[value='+k+']').parentElement.querySelector('small').textContent=pricing.services[k]+' credits';
  function selected(){return [...w('extras').querySelectorAll('input:checked')].map(x=>x.value);}
- function priceFor(pkg,extras){return pkg==='stage3'||!pkg?0:pricing.services[pkg]+extras.reduce((a,k)=>a+pricing.services[k],0);}
+ function selection(){return document.querySelector('[name=package]:checked')?.value||'options';}
+ function priceFor(pkg,xs){const vals=[...(pkg==='options'?[]:[pricing.services[pkg]]),...xs.map(k=>pricing.services[k])];const quote=pkg==='stage3'||vals.some(v=>v==null);return {quote,cost:quote?0:vals.reduce((a,v)=>a+v,0)};}
  function render(){
-  const pkg=document.querySelector('[name=package]:checked')?.value,economy=w('extras').querySelector('[value=economy]');
-  economy.disabled=pkg!=='stage1';if(economy.disabled)economy.checked=false;
-  const extras=selected(),cost=priceFor(pkg,extras),restricted=extras.some(k=>apiOptions.restrictedUse.includes(k));
-  w('legal-use-box').hidden=!restricted;
-  const confirmed=!restricted||(apiOptions.legalUses.includes(w('intended-use').value)&&w('confirm-use').checked);
-  const fuel=String(draft.details.fuel||'').toLowerCase();
-  const unsupported=extras.some(k=>!Object.hasOwn(apiOptions.map,k)), incompatible=(extras.some(k=>apiOptions.dieselOnly.includes(k))&&fuel!=='diesel')||(extras.some(k=>apiOptions.petrolOnly.includes(k))&&fuel!=='petrol');
+  const pkg=selection(),extras=selected(),{quote,cost}=priceFor(pkg,extras),hasSelection=pkg!=='options'||extras.length>0;
+  const gearbox=extras.some(k=>apiOptions.gearbox.includes(k));
   const needsNote=extras.includes('dtc')&&!/\b[PCBU][0-3][0-9A-F]{3}\b/i.test(w('service-note').value);
-  w('routing-preview').textContent=!pkg?'Select a calibration.':pkg==='stage3'||unsupported||incompatible||needsNote||!draft.details.providerEngineId?'Engineer review required. No partial automatic order.':'Eligible for automatic processing, subject to verified ECU, vehicle and service compatibility.';
+  const mixed=gearbox&&(pkg!=='options'||extras.some(k=>!apiOptions.gearbox.includes(k))||!tcuRead);
+  w('routing-preview').textContent=!hasSelection?'Select a service.':mixed?'Engineer review: gearbox tuning requires the correct original TCU file.':quote?'Engineer quotation required. No credits deducted.':gearbox||needsNote||!draft.details.providerEngineId?'Engineer review required. No partial automatic order.':'Eligible for automatic processing, subject to supplier compatibility, quote and ECU verification.';
   w('summary').dataset.cost=cost;
-  w('summary').textContent=!pkg?'Select a package':pkg==='stage3'?'Custom quotation · no credits deducted':`${cost} credits · £${(cost*pricing.unit_pence/120).toFixed(2)} ${pricing.vat_enabled?'excl. VAT':'— no VAT charged'}`;
-  w('place-order').disabled=!pkg||!confirmed;
-  const p=w('performance');p.hidden=!pkg||pkg==='stage3'||extras.includes('economy');
-  if(!p.hidden){const stage=pkg==='stage1'?1:2,e=THPerformance.estimate(draft.details,targets,stage);p.innerHTML=e?THPerformance.rows(e):'<p>Contact us for performance figures.</p>';}
+  w('summary').textContent=!hasSelection?'Select a service':quote?'Quotation · no credits deducted':cost+' credits · £'+(cost*pricing.unit_pence/120).toFixed(2)+' '+(pricing.vat_enabled?'excl. VAT':'— no VAT charged');
+  w('place-order').disabled=busy||!hasSelection||tcuRead&&!gearbox||!quote&&(!Number.isFinite(cost)||cost>balance);
+  if(tcuRead)w('clear-stage').hidden=true;
+  const p=w('performance');p.hidden=!['stage1','stage2'].includes(pkg);
+  if(!p.hidden){const e=THPerformance.estimate(draft.details,targets,pkg==='stage1'?1:2);p.innerHTML=e?THPerformance.rows(e):'<p>Contact us for performance figures.</p>';}
  }
- w('stages').onchange=render;w('extras').onchange=render;w('intended-use').onchange=()=>{w('confirm-use').checked=false;render()};w('confirm-use').onchange=render;w('service-note').oninput=render;
+ w('clear-stage').onclick=()=>{if(busy)return;for(const x of w('stages').querySelectorAll('input'))x.checked=false;render();};
+ w('stages').onchange=render;w('extras').onchange=render;w('service-note').oninput=render;
  w('place-order').onclick=async()=>{
-  const btn=w('place-order');btn.disabled=true;
+  if(busy)return;busy=true;render();
   try{
-   const pkg=document.querySelector('[name=package]:checked')?.value,extras=selected(),restricted=extras.some(k=>apiOptions.restrictedUse.includes(k));
-   const intendedUse=restricted?w('intended-use').value:null,legalUseConfirmed=restricted&&w('confirm-use').checked&&apiOptions.legalUses.includes(intendedUse);
-   if(!pkg||restricted&&!legalUseConfirmed)throw Error('Confirm lawful intended use before submitting.');
-   if(!await uiConfirm('Submit this file request?'))return;
-   await credit('submit',{order:draft.order,stage:pkg,expected_credits:priceFor(pkg,extras),details:{...draft.details,extras,intendedUse,legalUseConfirmed,serviceNote:w('service-note').value.trim()}});
+   const pkg=selection(),extras=selected(),{quote,cost}=priceFor(pkg,extras);
+   if(pkg==='options'&&!extras.length)throw Error('Select a service.');
+   // Submission itself accepts the visible versioned terms; no separate tick or intended-use declaration.
+   await credit('submit',{order:draft.order,stage:pkg,expected_credits:cost,details:{...draft.details,extras,termsVersion:apiOptions.termsVersion,serviceNote:w('service-note').value.trim()}});
    sessionStorage.removeItem('thDraft');location.href='/files.html';
-  }catch(e){w('config-status').textContent=e.message;}finally{render();}
+  }catch(e){w('config-status').textContent=e.message;}finally{busy=false;render();}
  };
  render();
 }

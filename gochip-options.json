@@ -1,24 +1,82 @@
 {
   "map": {
-    "sport": "sport_display",
-    "flaps": "exhaust_flap",
-    "economy": "eco_tuning",
-    "dpf": "dpf_delete",
     "egr": "egr_delete",
-    "o2": "lambda_delete",
-    "swirl": "swirl_flaps",
+    "dpf": "dpf_delete",
     "adblue": "adblue_delete",
     "gpf": "gpf_delete",
+    "decat": "decat",
+    "o2": "lambda_delete",
     "dtc": "dtc_off",
+    "swirl": "swirl_flaps",
+    "vmax": "vmax_delete",
+    "boost_launch": "boost_launch",
+    "no_lift_shift": "no_lift_shift",
+    "rpm": "rev_limit_up",
+    "cold": "cold_start_off",
+    "startstop": "start_stop_off",
+    "throttle_response": "throttle_response",
+    "sport": "sport_display",
+    "multimap": "multimap",
     "pops": "pops_bangs",
     "popcorn": "hardcut_popcorn",
-    "vmax": "vmax_delete",
-    "rpm": "rev_limit_up",
-    "startstop": "start_stop_off",
-    "cold": "cold_start_off"
+    "rolling_antilag": "rolling_antilag",
+    "flaps": "exhaust_flap",
+    "active_sound_off": "active_sound_off",
+    "tcu_tune": "tcu_tune",
+    "tcu_stage2": "tcu_stage2",
+    "tcu_stage3": "tcu_stage3",
+    "tcu_stage4": "tcu_stage4"
   },
-  "dieselOnly": ["dpf","egr","adblue","popcorn"],
-  "petrolOnly": ["gpf","pops"],
-  "restrictedUse": ["dpf","egr","o2","swirl","adblue","gpf","dtc","pops","popcorn","vmax","rpm","cold"],
-  "legalUses": ["motorsport","offroad","export"]
+  "stages": [
+    "eco_tuning",
+    "stage1",
+    "stage1plus",
+    "stage2",
+    "stage3"
+  ],
+  "gearbox": [
+    "tcu_tune",
+    "tcu_stage2",
+    "tcu_stage3",
+    "tcu_stage4"
+  ],
+  "dieselOnly": [
+    "egr",
+    "dpf",
+    "adblue",
+    "popcorn"
+  ],
+  "petrolOnly": [
+    "gpf",
+    "decat",
+    "pops",
+    "boost_launch",
+    "rolling_antilag"
+  ],
+  "restrictedUse": [
+    "egr",
+    "dpf",
+    "adblue",
+    "gpf",
+    "decat",
+    "o2",
+    "dtc",
+    "swirl",
+    "vmax",
+    "boost_launch",
+    "no_lift_shift",
+    "rpm",
+    "pops",
+    "popcorn",
+    "rolling_antilag",
+    "cold",
+    "multimap"
+  ],
+  "legalUses": [
+    "motorsport",
+    "offroad",
+    "export"
+  ],
+  "termsVersion": "3285-1",
+  "termsText": "By submitting this request, you accept that emissions-related and other restricted calibrations are solely for lawful off-road, export or closed-course motorsport applications where permitted. You confirm the requested services are lawful for the intended use and the vehicle will not be used on public roads in a noncompliant condition. Compatibility and engineering approval remain required."
 }

@@ -1,78 +1,45 @@
 {
-  "groups": {
-    "Performance and character": {
-      "launch": "Launch control",
-      "sport": "Sport display calibration",
-      "flaps": "Exhaust flap calibration",
-      "economy": "Economy tuning (instead of Stage 1)"
-    },
-    "Fixes and scaling": {
-      "hot": "Hot start fix",
-      "map": "MAP sensor scaling",
-      "injector": "Injector scaling",
-      "stock": "Back to stock / original file",
-      "oil": "Oil pressure diagnostic review"
-    },
-    "Additional options": {
-      "dpf": "DPF delete",
-      "egr": "EGR delete",
-      "o2": "O2 delete",
-      "swirl": "Swirl flap delete",
-      "adblue": "AdBlue delete",
-      "gpf": "GPF / OPF delete",
-      "ags": "AGS delete",
-      "sap": "SAP delete",
-      "dtc": "DTC delete",
-      "cvn": "CVN fix",
-      "pops": "Pop and bang",
-      "popcorn": "Diesel popcorn limiter",
-      "vmax": "Vmax removal",
-      "limited": "Limited Vmax",
-      "rpm": "RPM rev limit increase",
-      "soft": "Soft rev limiter delete",
-      "cod": "Cylinder on demand off",
-      "maf": "MAF off",
-      "startstop": "Start / stop disable",
-      "cold": "Cold start delete",
-      "clone": "ECU / map clone"
-    }
+  "stages": {
+    "eco_tuning": "Eco tuning",
+    "stage1": "Stage 1",
+    "stage1plus": "Stage 1+",
+    "stage2": "Stage 2",
+    "stage3": "Stage 3"
   },
-  "free": [
-    "sport",
-    "economy",
-    "oil"
-  ],
-  "paid": [
-    "launch",
-    "flaps",
-    "hot",
-    "map"
-  ],
-  "quote": [
-    "injector",
-    "stock"
-  ],
-  "restricted": [
-    "dpf",
-    "egr",
-    "o2",
-    "swirl",
-    "adblue",
-    "gpf",
-    "ags",
-    "sap",
-    "dtc",
-    "cvn",
-    "pops",
-    "popcorn",
-    "vmax",
-    "limited",
-    "rpm",
-    "soft",
-    "cod",
-    "maf",
-    "startstop",
-    "cold",
-    "clone"
-  ]
+  "groups": {
+    "Emissions solutions": {
+      "egr": "EGR delete",
+      "dpf": "DPF delete",
+      "adblue": "AdBlue delete",
+      "gpf": "GPF/OPF delete",
+      "decat": "Decat (catalyst delete)",
+      "o2": "Lambda/O2 delete",
+      "dtc": "DTC off (fault codes)",
+      "swirl": "Swirl flap delete"
+    },
+    "Drivability": {
+      "vmax": "Vmax removal",
+      "boost_launch": "Boost on launch",
+      "no_lift_shift": "No-lift shift",
+      "rpm": "Raised rev limit",
+      "cold": "Cold start delete",
+      "startstop": "Start/stop disable",
+      "throttle_response": "Throttle response",
+      "sport": "Sport display calibration",
+      "multimap": "Multimap (MapSwitch)"
+    },
+    "Exhaust & sound": {
+      "pops": "Pop & bang (overrun)",
+      "popcorn": "Hardcut / popcorn limiter",
+      "rolling_antilag": "Rolling antilag (RAL)",
+      "flaps": "Exhaust flap control",
+      "active_sound_off": "Active sound delete"
+    },
+    "Gearbox": {
+      "tcu_tune": "Transmission Stage 1",
+      "tcu_stage2": "Transmission Stage 2",
+      "tcu_stage3": "Transmission Stage 3",
+      "tcu_stage4": "Transmission Stage 4"
+    }
+  }
 }
