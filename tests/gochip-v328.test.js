@@ -149,7 +149,7 @@ test('bad download hash, storage mismatch, failed final commit and HTTP errors h
  }
 });
 
-async function mockSubmit({extras=['dpf','egr'],control={funding_blocked:false,trial_order_id:null},response='accepted',trial=true,testDealer=dealer,claim='claimed',supplierQuote={credits:1,greenEligible:false,greenCredits:0,redCredits:1,onRequest:false},quoteStatus=200,quoteError='INSUFFICIENT_CREDITS',stage='stage1',details={},dryRun=false,sessionStatus=200,sessionCode='INVALID_KEY',optionsStatus=200,optionsResponse=null,optionsErrorCode='DOMAIN_MISMATCH',missingEligibility=false,priorClaim=false,catalogueEcu='Bosch MED9.1',signature='MED9.1',override=null,changed=false,invalid=false}={}){
+async function mockSubmit({extras=['dpf','egr'],control={funding_blocked:false,trial_order_id:null},response='accepted',trial=true,testDealer=dealer,claim='claimed',supplierQuote={credits:1,greenEligible:false,greenCredits:0,redCredits:1,onRequest:false},quoteStatus=200,quoteError='INSUFFICIENT_CREDITS',stage='stage1',details={},dryRun=false,sessionStatus=200,sessionCode='INVALID_KEY',optionsStatus=200,optionsResponse=null,optionsErrorCode='DOMAIN_MISMATCH',optionsFailure=null,missingEligibility=false,priorClaim=false,catalogueEcu='Bosch MED9.1',signature='MED9.1',override=null,changed=false,invalid=false}={}){
  const originalFetch=global.fetch, originalEnv={...process.env};
  const orig=Buffer.alloc(8192,invalid?0:17);if(!invalid&&signature)orig.write(signature,128);
  const scan=require('../lib/ecu-check').inspect(orig);
@@ -166,6 +166,12 @@ async function mockSubmit({extras=['dpf','egr'],control={funding_blocked:false,t
   if(u.pathname.endsWith('/order-options')){
    assert.equal(opt.method,'GET');assert.equal(opt.body,undefined);assert.equal(opt.headers.Authorization,'Bearer test-bearer');
    assert.equal(u.searchParams.get('engineId'),'9876');assert.equal(rpcCalls.length,0);
+   if(optionsFailure==='timeout')throw new DOMException('test-bearer','TimeoutError');
+   if(optionsFailure==='network')throw new TypeError('test-bearer',{cause:{code:'ECONNRESET'}});
+   if(optionsFailure==='redirect'){assert.equal(opt.redirect,'manual');return new Response(null,{status:302,headers:{location:'https://invalid.example/test-bearer','cf-ray':'ray-123'}});}
+   if(optionsFailure==='html')return new Response('<html>test-bearer</html>',{status:200,headers:{'content-type':'text/html','cf-ray':'ray-123'}});
+   if(optionsFailure==='body')return new Response(new ReadableStream({start(c){c.error(new Error('test-bearer'));}}),{status:200,headers:{'content-type':'application/json','x-request-id':'body-123'}});
+
    return optionsStatus===200?Response.json(optionsResponse??{data:{engineId:9876,services:submit.servicesFor(o).map(key=>({key,compatible:true}))}}):Response.json({error:{code:optionsErrorCode,message:'Service options rejected'}},{status:optionsStatus,headers:{'x-request-id':'opts-request-123'}});
   }
   if(u.pathname.endsWith('/quote')){assert.equal(opt.method,'POST');assert.equal(opt.headers.Authorization,'Bearer test-bearer');assert.deepEqual(JSON.parse(opt.body),{engineId:9876,services:submit.servicesFor(o)});assert.equal(rpcCalls.length,0);return quoteStatus===200?Response.json({data:supplierQuote}):Response.json({error:{code:quoteError,message:'Insufficient credits'}},{status:quoteStatus});}
@@ -309,7 +315,7 @@ test('session uses documented key-only JSON and exact Origin / Referer without e
   assert.equal(url,'https://gochiptuningfiles.com/api/widget/v1/session');
   assert.deepEqual(JSON.parse(o.body),{key:'fake-key'});
   assert.equal(o.headers.Origin,'https://th-mapping.vercel.app');assert.equal(o.headers.Referer,'https://th-mapping.vercel.app/');
-  assert.equal(o.headers.Accept,'application/json');assert.equal(o.redirect,'error');
+  assert.equal(o.headers.Accept,'application/json');assert.equal(o.redirect,'manual');
   return Response.json({data:{token:'secret-session-token',demo:false}});
  };
  try{assert.equal(await gc.session(),'secret-session-token');}
@@ -486,4 +492,27 @@ test('confirmed credit error in read-only preflight sends funding alert without 
   const r=await mockSubmit(opts);assert.equal(r.result,'manual-credit');assert.equal(r.payloads.length,0);assert.equal(r.rpcCalls.length,1);assert.equal(r.rpcCalls[0].name,'gochip_credit_failure_v328');assert.equal(r.rpcCalls[0].body.p_code,code);
   const d=await mockSubmit({...opts,dryRun:true});assert.equal(d.result.ok,false);assert.equal(d.rpcCalls.length,0);assert.equal(d.patches.length,0);
  }
+});
+
+test('order-options transport failures explain the actual cause and do not charge or trigger paid submission',async()=>{
+ for(const [optionsFailure,pattern] of [['timeout',/timed out or was aborted/],['network',/ECONNRESET/],['redirect',/redirect refused.*HTTP 302/],['html',/could not be decoded.*HTTP 200/],['body',/could not be read completely/]]){
+   for(const dryRun of [true,false]){
+     const r=await mockSubmit({optionsFailure,dryRun});
+     const msg=dryRun?r.result.message:r.patches.at(-1).gochip_delivery_error;
+     assert.match(msg,pattern);assert.match(msg,/Elapsed: \d+ ms/);
+     assert.match(msg,/order-options\?engineId=9876/);
+     assert.doesNotMatch(msg,/test-bearer|invalid.example|<html>/);
+     if(['timeout','network'].includes(optionsFailure)){assert.match(msg,/No HTTP status was received/);assert.doesNotMatch(msg,/HTTP \d+/);}
+     if(['redirect','html'].includes(optionsFailure))assert.match(msg,/ray-123/);
+     if(optionsFailure==='body')assert.match(msg,/body-123/);
+     assert.deepEqual(r.requests,['/api/widget/v1/session','/api/widget/v1/order-options']);
+     assert.equal(r.rpcCalls.length,0);assert.equal(r.payloads.length,0);
+     assert.equal(dryRun?r.result.ok:r.result,dryRun?false:'manual');
+   }
+ }
+});
+test('unrecognized quote schema is reported distinctly and does not spend credits',async()=>{
+ const r=await mockSubmit({supplierQuote:{credits:1},dryRun:true});
+ assert.equal(r.result.ok,false);assert.match(r.result.message,/response could not be validated/);assert.match(r.result.message,/No paid order submitted/);
+ assert.equal(r.rpcCalls.length,0);assert.equal(r.payloads.length,0);
 });
