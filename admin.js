@@ -27,12 +27,15 @@ diagSend.type='button';diagSend.className='btn';diagSend.hidden=true;
 const diagOutput=el('p','',supplierDiagnostic);diagOutput.setAttribute('role','status');diagOutput.style.whiteSpace='pre-wrap';
 $('request-feedback').before(supplierDiagnostic);
 function diagnosticEligible(o){return o.status==='pending'&&o.gochip_state==='manual'&&o.revision===0&&!o.result_path&&!o.returned_at&&!o.gochip_order_id&&!o.gochip_file_id&&!o.gochip_engine_id&&o.gochip_services==null&&Array.isArray(o.support_history)&&o.support_history.length===0;}
+const reviewControls=el('div','',supplierDiagnostic);
 function updateDiagnostic(o){
+ reviewControls.replaceChildren();if(o.gochip_state==='submitted'&&o.gochip_file_id){for(const [action,label] of [['poll','Check / retrieve supplier file'],...(o.gochip_review_required&&o.gochip_sha256&&o.gochip_delivery_state==='review'?[['download-review','Download supplier file'],['approve-review','Approve & send to dealer']]:[])]){const b=el('button',label,reviewControls);b.type='button';b.onclick=async()=>{if(action==='approve-review'&&!await uiConfirm('Confirm independent ECU and calibration verification before sending to dealer.'))return;b.disabled=true;try{const r=await supplierAction(o.id,action);if(r.url){location.href=r.url;return;}diagOutput.textContent=r.message||r.state;await loadQueue();}catch(e){diagOutput.textContent=e.message;}finally{b.disabled=false;}};}}
+
   const eligible=diagnosticEligible(o);supplierDiagnostic.style.display='grid';diagButton.disabled=diagnosticBusy;
   diagSend.hidden=!(eligible&&diagnosticReadyId===o.id);diagSend.disabled=diagnosticBusy||!eligible;
 }
 async function supplierAction(id,action){
- const r=await fetch('/api/gochip/manage',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({id,action,...(action==='submit-existing'?{confirm:id}:{})})});
+ const r=await fetch('/api/gochip/manage',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({id,action,...(['submit-existing','download-review','approve-review'].includes(action)?{confirm:id}:{})})});
  const data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.message||'Supplier check failed (HTTP '+r.status+')');return data;
 }
 diagButton.onclick=async()=>{

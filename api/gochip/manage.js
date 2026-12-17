@@ -55,7 +55,7 @@ module.exports=async(req,res)=>{
     }
     if(action==='poll'){
       if(!o.gochip_file_id)return res.status(409).json({message:'No supplier ID; reconcile in portal'});
-      return res.json(await delivery.syncOrder(id));
+      return res.json(await delivery.syncOrder(id,{allowReview:true}));
     }
     if(action==='manual'&&req.body.confirm===id&&o.gochip_state!=='submitting'){
       const ok=await delivery.rpc('gochip_reconcile_v327',{p_id:id});
@@ -63,6 +63,6 @@ module.exports=async(req,res)=>{
       return res.json({message:'Manual return enabled'});
     }
     return res.status(400).end();
-  }catch{return res.status(503).json({message:'Supplier management unavailable'});}
+  }catch(e){console.error('[GCF DELIVERY] management failed',e.message);return res.status(503).json({message:'Supplier management unavailable; check Vercel delivery logs'});}
 };
 module.exports.config={maxDuration:60};
