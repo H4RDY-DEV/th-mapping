@@ -2,7 +2,7 @@
  const $=id=>document.getElementById(id);
  function el(tag,text,parent,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;parent.append(e);return e;}
  async function call(body){
-  const token=sessionStorage.getItem('thAdminToken');
+  const token=(sessionStorage.getItem('thDealerToken')?null:sessionStorage.getItem('thAdminToken'));
   if(!token)throw Error('Sign in to Administration first.');
   const r=await fetch('/api/gochip/manage',{headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},...(body?{method:'POST',body:JSON.stringify(body)}:{})});
   const d=await r.json().catch(()=>null);if(!r.ok)throw Error(d?.message||'Supplier request failed: '+r.status);return d;
