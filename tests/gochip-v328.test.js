@@ -100,14 +100,14 @@ function mock({status='done',header=sha,stored=bytes,order=fixture(),failFinish=
   }
   if(u.hostname!=='supabase.invalid')assert.fail('Unexpected external host');
   if(p.includes('/storage/v1/object/ecu-private/')){
-   assert.equal(p,'/storage/v1/object/ecu-private/'+dealer+'/'+id+'/gochip-result.bin');
+   assert.ok([ '/storage/v1/object/ecu-private/'+dealer+'/'+id+'/gochip-result.bin','/storage/v1/object/ecu-private/supplier-review/'+id+'/result.bin'].includes(p));
    if(method==='POST'){upload++;assert.equal(options.headers['x-upsert'],'false');assert.deepEqual(options.body,bytes);return json({ok:true});}
    return new Response(stored);
   }
   if(p.endsWith('/file_orders')&&method==='GET')return json([structuredClone(state)]);
   if(p.endsWith('/file_orders')&&method==='PATCH'){
-   if(u.searchParams.has('gochip_delivery_state')&&u.searchParams.get('gochip_delivery_state')!=='eq.'+state.gochip_delivery_state)return new Response(null,{status:204});
-   Object.assign(state,body);return new Response(null,{status:204});
+   if(u.searchParams.has('gochip_delivery_state')&&u.searchParams.get('gochip_delivery_state')!=='eq.'+state.gochip_delivery_state)return options.headers.Prefer?json([]):new Response(null,{status:204});
+   Object.assign(state,body);return options.headers.Prefer?json([state]):new Response(null,{status:204});
   }
   if(p.endsWith('/rpc/gochip_claim_download')){
    if(state.gochip_delivery_state!=='waiting')return json(false);
@@ -258,7 +258,7 @@ test('completed supplier engineer review stays held, even with a confirmed charg
   const order={...f,gochip_review_required:true,gochip_delivery_state:state};
   assert.equal(delivery.canReturn(order),false);
   const m=mock({order});
-  try{const out=await delivery.syncOrder(id,{allowReturn:true});assert.equal(out.state,'review');assert.equal(out.status,'done');assert.equal(m.stats().downloads,0);assert.equal(m.stats().claims,0);assert.equal(m.stats().returns,0);assert.equal(m.stats().state.gochip_status,'done');}finally{m.restore();}
+  try{const out=await delivery.syncOrder(id,{allowReturn:true});assert.equal(out.state,'review');assert.equal(out.status,'done');assert.equal(m.stats().downloads,state==='review'?1:0);assert.equal(m.stats().claims,0);assert.equal(m.stats().returns,0);assert.equal(m.stats().state.gochip_status,'done');if(state==='review'){assert.equal(m.stats().state.gochip_sha256,sha);await delivery.syncOrder(id,{allowReturn:true});assert.equal(m.stats().downloads,1);await delivery.reviewAction(m.stats().state,'approve-review');assert.equal(m.stats().returns,1);}}finally{m.restore();}
  }
 });
 test('supplier engineer credit refusal still routes local and triggers funding alert',async()=>{

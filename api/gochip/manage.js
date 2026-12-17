@@ -49,6 +49,10 @@ module.exports=async(req,res)=>{
       return res.json(dryRun?result:{message:result==='supplier-review'?'Supplier accepted the file for engineer assessment. Review the completed calibration before returning it.':result==='submitted'?'Supplier accepted the order. Check its assessment and delivery status.':result==='uncertain'?'Supplier outcome uncertain. Do not resubmit. Check supplier portal.':'Routing result: '+result+'. Refresh Routing note.',routing:result});
     }
     if(!gc.active(o))return res.status(404).end();
+    if(['download-review','approve-review'].includes(action)){
+      if(req.body.confirm!==id)return res.status(400).end();
+      return res.json(await delivery.reviewAction(o,action));
+    }
     if(action==='poll'){
       if(!o.gochip_file_id)return res.status(409).json({message:'No supplier ID; reconcile in portal'});
       return res.json(await delivery.syncOrder(id));

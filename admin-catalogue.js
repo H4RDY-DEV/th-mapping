@@ -31,13 +31,14 @@
     if(o.gochip_delivery_error)el('p',o.gochip_delivery_error,a,'supplier-error');
     if(['delivered','manual_credit'].includes(o.gochip_state))continue;
     const actions=el('div','',a,'supplier-actions');
-    for(const [action,label] of [['poll',d.autoReturn&&!o.gochip_review_required?'Check & return if ready':'Check supplier status'],['manual','Enable manual handling']]){
+    for(const [action,label] of [...(o.gochip_review_required&&o.gochip_sha256&&o.gochip_delivery_state==='review'?[['download-review','Download supplier file'],['approve-review','Approve & return to dealer']]:[]),['poll',d.autoReturn&&!o.gochip_review_required?'Check & return if ready':'Check supplier status'],['manual','Enable manual handling']]){
       if(action==='poll'&&!o.gochip_file_id)continue;
       if(action==='manual'&&(o.gochip_state==='submitting'||(o.gochip_delivery_state==='downloading'&&Date.now()-new Date(o.gochip_delivery_started_at).getTime()<300000)))continue;
       const b=el('button',label,actions);
       b.onclick=async()=>{
+       if(action==='approve-review'&&!confirm('Confirm you have independently verified this calibration and approve release to the dealer.'))return;
        if(action==='manual'&&!confirm(o.gochip_review_required?'Confirm you have independently verified the returned calibration and reconciled it in the supplier portal. This enables manual handling but does not return a file.':'Confirm this supplier order has been reconciled in the portal. This does not cancel or refund the supplier order.'))return;
-       b.disabled=true;try{const r=await call({id:o.id,action,confirm:o.id});await load();$('message').textContent=r.message||(r.state==='delivered'?'Verified file returned to dealer.':'Supplier status: '+(r.status||r.state)+' · '+r.state);}catch(e){$('message').textContent=e.message;}finally{b.disabled=false;}
+       b.disabled=true;try{const r=await call({id:o.id,action,confirm:o.id});if(r.url){location.href=r.url;return;}await load();$('message').textContent=r.message||(r.state==='delivered'?'Verified file returned to dealer.':'Supplier status: '+(r.status||r.state)+' · '+r.state);}catch(e){$('message').textContent=e.message;}finally{b.disabled=false;}
       };
     }
    }
