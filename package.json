@@ -1,0 +1,8 @@
+{
+  "name": "th-mapping",
+  "version": "32.9.3",
+  "private": true,
+  "dependencies": {
+    "nodemailer": "^7.0.12"
+  }
+}
